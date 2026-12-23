@@ -50,7 +50,8 @@ test('만든 플레이리스트가 이미 불러온 목록에도 보인다', asy
   await user.click(screen.getByRole('button', {name: '만들기'}));
 
   expect(await screen.findByText('플레이리스트를 만들었습니다.')).toBeInTheDocument();
-  await user.click(screen.getByRole('link', {name: '플레이리스트'}));
+  // 창이 닫히기 전에는 뒤의 메뉴가 화면 읽기에서 빠져 있다.
+  await user.click(await screen.findByRole('link', {name: '플레이리스트'}));
   const group = await screen.findByRole('region', {name: '밤의 등대'});
   expect(await within(group).findByRole('heading', {name: '새로 만든 목록'})).toBeInTheDocument();
 });
