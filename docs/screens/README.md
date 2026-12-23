@@ -8,7 +8,7 @@
 | [회원가입](#회원가입) | `/sign-up` | 로그인 전 | 완료 |
 | [비밀번호 초기화](#비밀번호-초기화) | `/reset-password` | 로그인 전 | 완료 |
 | [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 완료 |
-| [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 (관리자 기능 제외) |
+| [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 |
 | [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (작품 정보와 리뷰) |
 | [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 준비 중 |
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 준비 중 |
@@ -51,11 +51,11 @@
 
 ## 작품 목록
 
-- 코드: `src/pages/contents`
-- API: `GET /api/contents`
+- 코드: `src/pages/contents`, `src/components/ContentFormDialog.tsx`
+- API: `GET`·`POST /api/contents`, `PATCH`·`DELETE /api/contents/{contentId}`
 - 상태: 불러오는 중, 목록, 이어서 불러오는 중, 이어서 불러오기 실패, 결과 없음, 오류
 - 유형(전체·영화·TV 시리즈·스포츠), 검색어, 정렬(최신순·평점순)을 바꾸면 처음부터 다시 불러옵니다.
-- 남은 일: 관리자의 작품 등록·수정·삭제(`POST`, `PATCH`, `DELETE /api/contents`)
+- 관리자에게는 헤더의 콘텐츠 등록 버튼과 카드의 옵션 메뉴(수정, 삭제)가 보입니다. 유형은 등록할 때만 고를 수 있습니다.
 
 ## 작품 상세
 
