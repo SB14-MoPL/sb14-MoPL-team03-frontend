@@ -9,6 +9,7 @@ import SignInPage from '@/pages/auth/SignInPage';
 import SignUpPage from '@/pages/auth/SignUpPage';
 import ContentDetailPage from '@/pages/content-detail/ContentDetailPage';
 import ContentsPage from '@/pages/contents/ContentsPage';
+import ProfilePage from '@/pages/profile/ProfilePage';
 import {useRealtimeConnection} from '@/realtime/hooks';
 
 export default function App() {
@@ -35,7 +36,7 @@ export default function App() {
             <Route path='/playlists' element={<ComingSoonPage title='플레이리스트' />} />
             <Route path='/playlists/:playlistId' element={<ComingSoonPage title='플레이리스트 상세' />} />
             <Route path='/rooms/:roomId' element={<ComingSoonPage title='시청룸' />} />
-            <Route path='/profiles/:userId' element={<ComingSoonPage title='프로필' />} />
+            <Route path='/profiles/:userId' element={<ProfilePage />} />
             <Route path='/conversations' element={<ComingSoonPage title='메시지' />} />
             <Route path='/conversations/:conversationId' element={<ComingSoonPage title='메시지' />} />
             <Route element={<RequireAdmin />}>
