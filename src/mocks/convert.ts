@@ -1,5 +1,15 @@
-import type {ContentDto, ConversationDto, DirectMessageDto, ReviewDto, UserDto, UserSummary} from '@/apis/types';
+import type {
+  CommentDto,
+  ContentDto,
+  ConversationDto,
+  DirectMessageDto,
+  PlaylistCardDto,
+  ReviewDto,
+  UserDto,
+  UserSummary,
+} from '@/apis/types';
 import {db} from './db';
+import type {MockComment, MockPlaylist} from './playlistSeed';
 import type {MockContent, MockConversation, MockMessage, MockReview, MockUser} from './seed';
 
 // Mock 데이터를 응답 DTO로 바꾼다.
@@ -40,6 +50,28 @@ export function toConversationDto(conversation: MockConversation, userId: string
     lastestMessage: toMessageDto(messages.at(-1)!),
     lastReadMessageId,
     hasUnread: !!lastReceived && lastReceived.id !== lastReadMessageId,
+  };
+}
+
+export function toCommentDto({authorId, ...comment}: MockComment): CommentDto {
+  return {...comment, author: toUserSummary(authorId)};
+}
+
+/** 구독과 반응은 요청한 회원에 따라 다르다. */
+export function toPlaylistCardDto(playlist: MockPlaylist, requesterId: string): PlaylistCardDto {
+  const {ownerId, items, reactions, subscriberIds, ...rest} = playlist;
+  const kinds = Object.values(reactions);
+  const myReaction = reactions[requesterId];
+  return {
+    ...rest,
+    owner: toUserSummary(ownerId),
+    videoCount: items.length,
+    preview: items[0]!.video,
+    likeCount: kinds.filter(kind => kind === 'LIKE').length,
+    dislikeCount: kinds.filter(kind => kind === 'DISLIKE').length,
+    subscriberCount: subscriberIds.length,
+    subscribedByMe: subscriberIds.includes(requesterId),
+    myReaction: myReaction ? {kind: myReaction} : null,
   };
 }
 

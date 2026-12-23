@@ -3,10 +3,12 @@ import {eventStreamHandlers} from '../realtime/eventStream';
 import {stompHandlers} from '../realtime/stompServer';
 import {fail, forbidden} from '../respond';
 import {authHandlers} from './auth';
+import {commentHandlers} from './comments';
 import {contentHandlers} from './contents';
 import {conversationHandlers} from './conversations';
 import {followHandlers} from './follows';
 import {notificationHandlers} from './notifications';
+import {playlistHandlers} from './playlists';
 import {profileHandlers} from './profiles';
 import {reviewHandlers} from './reviews';
 import {userHandlers} from './users';
@@ -25,6 +27,8 @@ export const handlers = [
   ...followHandlers,
   ...contentHandlers,
   ...reviewHandlers,
+  ...playlistHandlers,
+  ...commentHandlers,
   ...notificationHandlers,
   ...conversationHandlers,
   ...eventStreamHandlers,

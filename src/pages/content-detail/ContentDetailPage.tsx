@@ -4,6 +4,7 @@ import {useContent} from '@/apis/contents';
 import starIcon from '@/assets/icons/star.svg';
 import ContentTags from '@/components/ContentTags';
 import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
+import RelatedPlaylists from './RelatedPlaylists';
 import ReviewDialog from './ReviewDialog';
 
 const PANEL = 'rounded-2xl border border-gray-900 bg-gray-800/40 px-5 py-6 md:px-[30px]';
@@ -47,8 +48,7 @@ export default function ContentDetailPage() {
           <Empty>준비 중입니다.</Empty>
         </section>
         <section className={PANEL}>
-          <h2 className='text-title1-b text-gray-50'>관련 플레이리스트</h2>
-          <Empty>준비 중입니다.</Empty>
+          <RelatedPlaylists key={content.id} content={content} />
         </section>
       </div>
 

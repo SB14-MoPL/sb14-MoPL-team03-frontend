@@ -1,4 +1,5 @@
 import type {ContentType, NotificationDto, UserDto} from '@/apis/types';
+import {createComments, createPlaylists} from './playlistSeed';
 
 // Mock 데이터의 처음 값. 와이어프레임의 예시와 같은 작품과 회원을 쓴다.
 
@@ -49,8 +50,9 @@ export interface MockMessage {
 }
 
 /** 실행할 때마다 같은 ID가 나오도록 번호로 UUID를 만든다. */
-const seedId = (kind: number, index: number) => `0000000${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`;
-const hoursAgo = (hours: number) => new Date(Date.UTC(2026, 11, 23) - hours * 3_600_000).toISOString();
+export const seedId = (kind: number, index: number) =>
+  `0000000${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`;
+export const hoursAgo = (hours: number) => new Date(Date.UTC(2026, 11, 23) - hours * 3_600_000).toISOString();
 
 const USERS = [
   ['지수', 'jisu@example.com'],
@@ -260,10 +262,14 @@ export function createSeed() {
     if (contents.length % 2 === 0) lastReadMessageIds[userIds[0]] = messages.at(-2)!.id;
     conversations.push({id: conversationId, userIds, lastReadMessageIds});
   }
+  const playlists = createPlaylists(users, contents);
+  const comments = createComments(users, playlists);
   return {
     users,
     contents,
     reviews,
+    playlists,
+    comments,
     follows,
     passwordResets: [] as MockPasswordReset[],
     notifications,
