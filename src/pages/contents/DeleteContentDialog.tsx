@@ -19,13 +19,11 @@ export default function DeleteContentDialog({content, onClose}: {content: Conten
   return (
     <ConfirmDialog
       title='콘텐츠 삭제'
+      description={`"${content.title}" 작품을 삭제할까요? 연결된 플레이리스트와 리뷰가 함께 삭제되고, 열린 시청룸이 종료됩니다.`}
       confirmLabel='삭제'
       isPending={isPending}
       onConfirm={handleConfirm}
       onClose={onClose}
-    >
-      &quot;{content.title}&quot; 작품을 삭제할까요? 연결된 플레이리스트와 리뷰가 함께 삭제되고, 열린 시청룸이
-      종료됩니다.
-    </ConfirmDialog>
+    />
   );
 }
