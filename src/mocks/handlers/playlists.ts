@@ -13,6 +13,7 @@ import type {
 } from '@/apis/types';
 import {toContentDto, toPlaylistCardDto} from '../convert';
 import {db, saveDb} from '../db';
+import {notify, notifyFollowers} from '../notify';
 import type {MockPlaylist} from '../playlistSeed';
 import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
 import {checkLink} from '../videos';
@@ -130,6 +131,11 @@ export const playlistHandlers = [
     };
     db.playlists.push(playlist);
     saveDb();
+    notifyFollowers(requester.id, {
+      kind: 'PLAYLIST',
+      title: '새 플레이리스트',
+      content: `${requester.name}님이 "${title}"을 만들었습니다.`,
+    });
     return HttpResponse.json<PlaylistDto>(toPlaylistDto(playlist, requester.id), {status: 201});
   }),
 
@@ -189,6 +195,9 @@ export const playlistHandlers = [
     playlist.items.push(item);
     playlist.updatedAt = new Date().toISOString();
     saveDb();
+    for (const userId of playlist.subscriberIds) {
+      notify({userId, kind: 'VIDEO', title: '영상 추가', content: `구독한 "${playlist.title}"에 영상이 추가됐습니다.`});
+    }
     return HttpResponse.json<PlaylistItemDto>(item, {status: 201});
   }),
 
@@ -235,6 +244,12 @@ export const playlistHandlers = [
     }
     playlist.subscriberIds.push(requester.id);
     saveDb();
+    notify({
+      userId: playlist.ownerId,
+      kind: 'SUBSCRIBE',
+      title: '새 구독',
+      content: `${requester.name}님이 "${playlist.title}"을 구독했습니다.`,
+    });
     return new HttpResponse(null, {status: 204});
   }),
 

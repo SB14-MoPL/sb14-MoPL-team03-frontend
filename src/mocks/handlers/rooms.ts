@@ -8,6 +8,7 @@ import type {
   RoomQueueLoadRequest,
 } from '@/apis/types';
 import {db} from '../db';
+import {notifyFollowers} from '../notify';
 import {isConnected} from '../realtime/stompServer';
 import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
 import {
@@ -114,6 +115,11 @@ export const roomHandlers = [
     const host = createMember(requester, 'HOST', connectionId);
     const room = createRoom(content, title ?? null, host);
     saveRooms([...loadRooms(), room]);
+    notifyFollowers(requester.id, {
+      kind: 'ROOM',
+      title: '시청룸 개설',
+      content: `${requester.name}님이 "${toRoomDto(room).displayTitle}"를 열었습니다.`,
+    });
     return HttpResponse.json(toAdmission(room, host), {status: 201});
   }),
 

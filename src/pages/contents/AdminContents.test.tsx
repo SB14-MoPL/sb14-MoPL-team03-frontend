@@ -1,6 +1,7 @@
 import {screen, waitFor, within} from '@testing-library/react';
 import {expect, test} from 'vitest';
 import {db} from '@/mocks/db';
+import {findOpenRooms} from '@/mocks/rooms';
 import {renderApp, signInAs} from '@/test/renderApp';
 
 const cards = () => screen.getAllByRole('heading', {level: 2}).map(heading => heading.textContent);
@@ -78,4 +79,22 @@ test('확인한 뒤 작품을 지우면 목록에서 사라지고 상세를 열 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(cards()).not.toContain('골목 탐정단');
   expect(db.contents.some(({title}) => title === '골목 탐정단')).toBe(false);
+});
+
+test('작품을 지우면 플레이리스트가 사라지고 열린 시청룸이 끝난다', async () => {
+  signInAs('admin@example.com');
+  const {id} = db.contents.find(({title}) => title === '밤의 등대')!;
+  const user = renderApp('/playlists');
+  await screen.findByRole('region', {name: '밤의 등대'});
+  expect(findOpenRooms().some(({room}) => room.contentId === id)).toBe(true);
+
+  await user.click(screen.getByRole('link', {name: '콘텐츠 같이 보기'}));
+  await openMenu(user, '밤의 등대', '삭제');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', {name: '삭제'}));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  await user.click(screen.getByRole('link', {name: '플레이리스트'}));
+  expect(await screen.findByRole('region', {name: '골목 탐정단'})).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('region', {name: '밤의 등대'})).not.toBeInTheDocument());
+  expect(findOpenRooms().some(({room}) => room.contentId === id)).toBe(false);
 });

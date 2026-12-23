@@ -8,7 +8,10 @@ import type {
 } from '@/apis/types';
 import {toUserDto} from '../convert';
 import {db, saveDb} from '../db';
+import {notify} from '../notify';
+import {inAllTabs} from '../realtime/tabs';
 import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
+import {leaveRoom} from '../roomActions';
 import type {MockUser} from '../seed';
 
 /** 관리자가 다른 회원을 바꾸는 요청인지 확인하고 대상을 찾는다. 자기 자신은 바꿀 수 없다. */
@@ -19,6 +22,14 @@ function findTarget(request: Request, userId: unknown) {
   const target = db.users.find(({id}) => id === userId);
   return target ? {target} : {error: notFound()};
 }
+
+/** 잠그거나 권한을 바꾼 회원은 로그인이 풀리고 방에서도 나간다. 다른 탭에 로그인해 있을 수 있다. */
+const changeUser = inAllTabs('change-user', ({userId, ...change}: Partial<MockUser> & {userId: string}) => {
+  const user = db.users.find(({id}) => id === userId);
+  if (user) Object.assign(user, change);
+  if (db.session?.userId === userId) db.session = null;
+  saveDb();
+});
 
 export const userHandlers = [
   http.get('/api/users', ({request}) => {
@@ -36,16 +47,19 @@ export const userHandlers = [
   http.patch('/api/users/:userId/role', async ({request, params}) => {
     const {target, error} = findTarget(request, params.userId);
     if (error) return error;
-    target.role = ((await request.json()) as UserRoleUpdateRequest).role;
-    saveDb();
+    const {role} = (await request.json()) as UserRoleUpdateRequest;
+    leaveRoom(target.id, 'HOST_ROLE_CHANGED');
+    changeUser({userId: target.id, role});
+    notify({userId: target.id, kind: 'ROLE', title: '권한 변경', content: `이제 ${role} 권한입니다.`});
     return new HttpResponse(null, {status: 204});
   }),
 
   http.patch('/api/users/:userId/locked', async ({request, params}) => {
     const {target, error} = findTarget(request, params.userId);
     if (error) return error;
-    target.locked = ((await request.json()) as UserLockUpdateRequest).locked;
-    saveDb();
+    const {locked} = (await request.json()) as UserLockUpdateRequest;
+    if (locked) leaveRoom(target.id, 'HOST_LOCKED');
+    changeUser({userId: target.id, locked});
     return new HttpResponse(null, {status: 204});
   }),
 

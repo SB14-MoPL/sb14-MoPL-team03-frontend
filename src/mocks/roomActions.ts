@@ -121,9 +121,10 @@ export function controlPlayback(roomId: string, connectionId: string, command: P
   return undefined;
 }
 
-export function leaveOnSignOut(userId: string) {
+/** 로그인이 풀린 회원을 방에서 내보낸다. 방장이면 방이 끝난다. */
+export function leaveRoom(userId: string, closeReason: string) {
   const watching = findWatching(userId);
-  if (watching) removeMember(watching.room.room.id, watching.member, 'HOST_SIGNED_OUT');
+  if (watching) removeMember(watching.room.room.id, watching.member, closeReason);
 }
 
 const HOST_WAIT_MS = 30_000;

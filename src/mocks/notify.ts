@@ -35,3 +35,8 @@ export function notifyInTab({userId, conversationId, ...notice}: Notice) {
 
 /** 모든 탭에서 회원에게 알림을 보낸다. */
 export const notify = inAllTabs('notify', notifyInTab);
+
+/** 회원의 팔로워 모두에게 알림을 보낸다. */
+export function notifyFollowers(userId: string, notice: Omit<Notice, 'userId'>) {
+  for (const {followerId, followeeId} of db.follows) if (followeeId === userId) notify({...notice, userId: followerId});
+}

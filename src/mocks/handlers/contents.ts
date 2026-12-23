@@ -2,7 +2,10 @@ import {http, HttpResponse} from 'msw';
 import type {ContentCreateRequest, ContentDetailDto, ContentDto, CursorResponseContentDto} from '@/apis/types';
 import {toContentDto, toReviewDto} from '../convert';
 import {db, saveDb} from '../db';
+import {inAllTabs} from '../realtime/tabs';
 import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
+import {closeRoom} from '../roomActions';
+import {findOpenRooms} from '../rooms';
 import {type MockContent, posterUrl} from '../seed';
 
 const MAX_IMAGE_BYTES = 1024 * 1024;
@@ -34,6 +37,15 @@ async function readContentForm(request: Request) {
   const base64 = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
   return {body, thumbnailUrl: `data:${image.type};base64,${base64}`};
 }
+
+/** 작품과 함께 리뷰, 플레이리스트, 댓글도 없앤다. */
+const removeContent = inAllTabs('remove-content', (contentId: string) => {
+  db.contents = db.contents.filter(({id}) => id !== contentId);
+  db.reviews = db.reviews.filter(review => review.contentId !== contentId);
+  db.playlists = db.playlists.filter(playlist => playlist.contentId !== contentId);
+  db.comments = db.comments.filter(({playlistId}) => db.playlists.some(({id}) => id === playlistId));
+  saveDb();
+});
 
 export const contentHandlers = [
   http.get('/api/contents', ({request}) => {
@@ -94,13 +106,13 @@ export const contentHandlers = [
     return HttpResponse.json<ContentDto>(toContentDto(content));
   }),
 
-  http.delete('/api/contents/:contentId', ({request, params}) => {
+  http.delete<{contentId: string}>('/api/contents/:contentId', ({request, params}) => {
     const adminError = findAdminError(request);
     if (adminError) return adminError;
     if (!db.contents.some(({id}) => id === params.contentId)) return notFound();
-    db.contents = db.contents.filter(({id}) => id !== params.contentId);
-    db.reviews = db.reviews.filter(review => review.contentId !== params.contentId);
-    saveDb();
+    for (const {room} of findOpenRooms())
+      if (room.contentId === params.contentId) closeRoom(room.id, 'CONTENT_DELETED');
+    removeContent(params.contentId);
     return new HttpResponse(null, {status: 204});
   }),
 ];

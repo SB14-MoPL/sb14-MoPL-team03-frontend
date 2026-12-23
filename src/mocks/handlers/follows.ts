@@ -1,7 +1,19 @@
 import {http, HttpResponse} from 'msw';
 import type {FollowDto, FollowRequest} from '@/apis/types';
 import {db, saveDb} from '../db';
+import {notify} from '../notify';
+import {inAllTabs} from '../realtime/tabs';
 import {fail, findRequester, forbidden, notFound, unauthorized} from '../respond';
+
+// 방을 만들거나 플레이리스트를 만든 탭이 팔로워를 알 수 있게 모든 탭에서 바꾼다.
+const addFollow = inAllTabs('follow', (follow: FollowDto) => {
+  db.follows.push(follow);
+  saveDb();
+});
+const removeFollow = inAllTabs('unfollow', (followId: string) => {
+  db.follows = db.follows.filter(({id}) => id !== followId);
+  saveDb();
+});
 
 export const followHandlers = [
   http.post('/api/follows', async ({request}) => {
@@ -14,8 +26,8 @@ export const followHandlers = [
       return fail(409, 'MoplException', '이미 팔로우한 회원입니다.');
     }
     const follow: FollowDto = {id: crypto.randomUUID(), followerId: requester.id, followeeId};
-    db.follows.push(follow);
-    saveDb();
+    addFollow(follow);
+    notify({userId: followeeId, kind: 'FOLLOW', title: '새 팔로워', content: `${requester.name}님이 팔로우했습니다.`});
     return HttpResponse.json(follow, {status: 201});
   }),
 
@@ -25,8 +37,7 @@ export const followHandlers = [
     const follow = db.follows.find(({id}) => id === params.followId);
     if (!follow) return notFound();
     if (follow.followerId !== requester.id) return forbidden();
-    db.follows = db.follows.filter(({id}) => id !== follow.id);
-    saveDb();
+    removeFollow(follow.id);
     return new HttpResponse(null, {status: 204});
   }),
 ];

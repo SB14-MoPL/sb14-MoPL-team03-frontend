@@ -3,7 +3,7 @@ import type {JwtDto, ResetPasswordRequest, ResetResult} from '@/apis/types';
 import {toUserDto} from '../convert';
 import {db, saveDb} from '../db';
 import {fail, unauthorized} from '../respond';
-import {leaveOnSignOut} from '../roomActions';
+import {leaveRoom} from '../roomActions';
 import type {MockUser} from '../seed';
 
 /** 메일을 보내지 않으므로 임시 비밀번호는 늘 이 값이다. */
@@ -65,7 +65,7 @@ export const authHandlers = [
   }),
 
   http.post('/api/auth/sign-out', () => {
-    if (db.session) leaveOnSignOut(db.session.userId);
+    if (db.session) leaveRoom(db.session.userId, 'HOST_SIGNED_OUT');
     db.session = null;
     saveDb();
     return new HttpResponse(null, {status: 204});
