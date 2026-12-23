@@ -103,7 +103,7 @@ const REVIEWS: [number, number, number, string][] = [
 ];
 
 /** 외부 이미지 없이 쓰는 포스터. 와이어프레임처럼 색과 제목만 그린다. */
-function posterUrl(title: string, hue: number) {
+export function posterUrl(title: string, hue: number) {
   const words = title.split(' ');
   const lines = words.map((word, i) => `<tspan x="26" y="${360 - (words.length - 1 - i) * 36}">${word}</tspan>`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 390"><defs><linearGradient id="g" x2=".4" y2="1"><stop stop-color="hsl(${hue} 34% 40%)"/><stop offset=".75" stop-color="hsl(${hue} 38% 13%)"/></linearGradient></defs><rect width="260" height="390" fill="url(#g)"/><text fill="#ffffffd9" font-family="sans-serif" font-size="28" font-weight="700">${lines.join('')}</text></svg>`;
