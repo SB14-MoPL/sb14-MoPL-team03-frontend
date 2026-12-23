@@ -134,6 +134,20 @@ test('댓글을 쓰면 최신순 첫 페이지로 돌아가 맨 위에 보인다
   expect(screen.getByRole('heading', {name: '댓글 13'})).toBeInTheDocument();
 });
 
+test('정렬을 바꿨다가 돌아오면 이어서 불러온 댓글 없이 처음부터 보여준다', async () => {
+  signInAs('jisu@example.com');
+  const user = open('등대 예고편 모음');
+  await waitFor(() => expect(comments()).toHaveLength(10));
+  act(scrollToEnd);
+  await waitFor(() => expect(comments()).toHaveLength(12));
+
+  await user.selectOptions(screen.getByLabelText('정렬'), '오래된순');
+  await waitFor(() => expect(comments()[0]).toBe('첫 영상부터 차례로 보기 좋네요.'));
+  await user.selectOptions(screen.getByLabelText('정렬'), '최신순');
+  await waitFor(() => expect(comments()[0]).toBe('다음 영상도 기다릴게요.'));
+  expect(comments()).toHaveLength(10);
+});
+
 test('내 댓글만 고치고 삭제할 수 있다', async () => {
   signInAs('jisu@example.com');
   const user = open('등대 예고편 모음');
