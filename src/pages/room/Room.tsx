@@ -10,9 +10,11 @@ import {ErrorState, Loading} from '@/components/ui/StateMessage';
 import {useSubscription} from '@/realtime/hooks';
 import {useAuthStore} from '@/stores/authStore';
 import {type Membership, useRoomStore} from '@/stores/roomStore';
+import HostAwayNotice from './HostAwayNotice';
 import MemberList from './MemberList';
 import PlaybackControls from './PlaybackControls';
 import QueuePanel from './QueuePanel';
+import RoomChat from './RoomChat';
 import RoomHeader from './RoomHeader';
 import RoomPlayer from './RoomPlayer';
 import {applyRoomEvent, type RoomEvent} from './roomEvents';
@@ -39,7 +41,8 @@ export default function Room({membership, onLeave}: RoomProps) {
   const goToContents = () => onLeave(() => navigate('/contents'));
   const showClosed = () => {
     if (isLeaving) return; // 내가 끝낸 방이다. 응답을 받으면 나간다.
-    toast('시청룸이 종료됐습니다.');
+    // 종료 이유의 값이 명세에 없어, 방장을 기다리던 중이었는지로 구분한다.
+    toast(state?.returnDeadline ? '방장이 돌아오지 않아 시청룸이 종료됐습니다.' : '시청룸이 종료됐습니다.');
     goToContents();
   };
 
@@ -105,6 +108,7 @@ export default function Room({membership, onLeave}: RoomProps) {
           isLeaving={isLeaving}
           onLeave={() => (isHost ? setIsClosing(true) : leave(() => navigate('/contents')))}
         />
+        {state.returnDeadline && <HostAwayNotice deadline={state.returnDeadline} clockOffsetMs={state.clockOffsetMs} />}
         <RoomPlayer state={state} isHost={isHost} onEnded={handleEnded} />
         <PlaybackControls
           key={state.playback.itemId}
@@ -116,8 +120,9 @@ export default function Room({membership, onLeave}: RoomProps) {
         />
         <QueuePanel state={state} membership={membership} isHost={isHost} isSending={isSending} onSend={send} />
       </div>
-      <aside className='flex shrink-0 flex-col border-gray-800 max-lg:border-t max-lg:pb-28 lg:w-[340px] lg:border-l'>
+      <aside className='flex min-h-0 shrink-0 flex-col border-gray-800 max-lg:border-t max-lg:pb-28 lg:w-[340px] lg:border-l'>
         <MemberList state={state} />
+        <RoomChat roomId={roomId} members={state.members} />
       </aside>
 
       {(isMoving || isClosing) && (
