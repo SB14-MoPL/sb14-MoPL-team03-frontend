@@ -111,18 +111,31 @@ test('토큰이 거절되면 재발급한 토큰으로 다시 연결한다', asy
   expect(useAuthStore.getState().accessToken).toBe(db.session!.accessToken);
 });
 
-test('연결된 뒤 토큰이 재발급되면 새 토큰으로 다시 연결한다', async () => {
+test('연결된 뒤 토큰이 재발급되면 연결을 유지하고, 다음에 다시 연결할 때 새 토큰을 쓴다', async () => {
+  const sentTokens: (string | null)[] = [];
+  server.events.on('request:start', ({request}) => {
+    if (request.url.endsWith('/api/sse')) sentTokens.push(request.headers.get('Authorization'));
+  });
   signInAs(JISU);
-  listen();
+  const {messages, onTopicReady, onStreamReady} = listen();
   await waitForConnection();
-  const {connectionId} = realtime();
+  await waitFor(() => expect(onStreamReady).toHaveBeenCalledTimes(1));
+  const before = realtime();
 
   db.session!.accessToken = 'new-token';
   act(() => useAuthStore.setState({accessToken: 'new-token'}));
-  expect(realtime().status).toBe('reconnecting');
+  publish('/pub/echo/1', {content: '그대로'});
+  await waitFor(() => expect(messages).toEqual(['지수: 그대로']));
+  expect(realtime()).toEqual(before);
+  expect(onTopicReady).toHaveBeenCalledTimes(1);
+  expect(sentTokens).toEqual(['Bearer test-token']);
 
-  await waitForConnection();
-  expect(realtime().connectionId).not.toBe(connectionId);
+  // Mock 서버는 새 토큰만 받으므로 옛 토큰으로는 다시 연결되지 않는다.
+  dropConnections();
+  dropEventStreams();
+  await waitFor(() => expect(onTopicReady).toHaveBeenCalledTimes(2), RECONNECT);
+  await waitFor(() => expect(sentTokens).toEqual(['Bearer test-token', 'Bearer new-token']), RECONNECT);
+  expect(useAuthStore.getState().accessToken).toBe('new-token');
 });
 
 test('재발급한 토큰도 거절되면 재발급을 되풀이하지 않는다', async () => {
