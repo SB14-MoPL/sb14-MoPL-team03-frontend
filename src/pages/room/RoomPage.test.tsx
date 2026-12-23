@@ -273,3 +273,35 @@ test('로그아웃한 뒤 늦게 온 입장 응답은 버린다', async () => {
   await admission.release();
   expect(useRoomStore.getState().membership).toBeNull();
 });
+
+type AppUser = ReturnType<typeof renderApp>;
+const clickInPopup = (name: string) => async (user: AppUser) => {
+  await user.click(members().getByRole('button', {name: '서연 프로필'}));
+  await user.click(await screen.findByRole('button', {name}));
+};
+
+test.each<[string, (user: AppUser) => Promise<void>, string]>([
+  ['로고', user => user.click(screen.getByRole('link', {name: '홈'})), '/contents'],
+  ['내 메뉴의 프로필', user => user.click(screen.getByRole('button', {name: '프로필', hidden: true})), '/profiles/'],
+  ['팝업의 프로필 보기', clickInPopup('프로필 보기'), '/profiles/'],
+  ['팝업의 메시지', clickInPopup('메시지'), '/conversations'],
+  ['뒤로 가기', user => act(() => user.router.navigate(-1)), '/contents/'],
+])('방 안에서 %s(으)로 나가려 하면 확인하고, 나가면 그 화면으로 간다', async (_name, move, path) => {
+  const user = await enterQuietRoom();
+  await act(async () => {}); // 방을 그린 뒤의 effect에서 이동을 막기 시작한다
+  const {pathname} = user.router.state.location;
+  await move(user);
+  const dialog = within(await screen.findByRole('dialog', {name: '시청룸에서 나갈까요?'}));
+  expect(user.router.state.location.pathname).toBe(pathname);
+  expect(findWatching(findUser('지수').id)).toBeDefined();
+
+  await user.click(dialog.getByRole('button', {name: '나가기'}));
+  await waitFor(() => expect(user.router.state.location.pathname).toContain(path));
+  expect(findWatching(findUser('지수').id)).toBeUndefined();
+});
+
+test('방을 만들면 팔로워에게 알림이 간다', async () => {
+  await createRoomAsHost();
+  const received = db.notifications.filter(({content}) => content === '지수님이 "밤의 등대 같이 보기"를 열었습니다.');
+  expect(received.map(({receiverId}) => receiverId)).toEqual([findUser('민지').id, findUser('서연').id]);
+});
