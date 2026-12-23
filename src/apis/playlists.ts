@@ -125,10 +125,15 @@ function useInvalidatePlaylists() {
 }
 
 export function useCreatePlaylist() {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidatePlaylists();
   return useMutation({
     mutationFn: async (request: PlaylistCreateRequest) =>
       (await client.post<PlaylistDto>('/api/playlists', request)).data,
-    onSuccess: useInvalidatePlaylists(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({queryKey: ['profiles']}); // 프로필에 보이는 플레이리스트 수
+      return invalidate();
+    },
   });
 }
 
@@ -144,7 +149,10 @@ export function useDeletePlaylist(playlistId: string) {
   return useMutation({
     mutationFn: () => client.delete(`/api/playlists/${playlistId}`),
     // 아직 열려 있는 상세를 다시 불러오면 404가 나므로, 표시만 해 두고 목록으로 갔을 때 불러온다.
-    onSuccess: () => queryClient.invalidateQueries({queryKey: ['playlists'], refetchType: 'none'}),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({queryKey: ['profiles']});
+      return queryClient.invalidateQueries({queryKey: ['playlists'], refetchType: 'none'});
+    },
   });
 }
 
