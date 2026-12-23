@@ -1,0 +1,106 @@
+import {type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {isAxiosError} from 'axios';
+import {useNavigate} from 'react-router';
+import {useRealtimeStore} from '@/stores/realtimeStore';
+import {type Membership, setMembership} from '@/stores/roomStore';
+import {client} from './client';
+import {cursorPaging} from './cursor';
+import type {
+  Admission,
+  CursorResponseRoom,
+  FindRoomsQuery,
+  RoomCreateRequest,
+  RoomEnterRequest,
+  RoomState,
+} from './types';
+
+/** 작품 상세는 contentId로, 공개 채팅은 typeEqual로 조회한다. */
+type RoomsFilter = Pick<FindRoomsQuery, 'contentId' | 'typeEqual'>;
+
+export function useRooms(filter: RoomsFilter) {
+  return useInfiniteQuery({
+    queryKey: ['rooms', 'list', filter],
+    queryFn: async ({pageParam, signal}) => {
+      const params: FindRoomsQuery = {...filter, ...pageParam, limit: 8, sortDirection: 'DESCENDING'};
+      return (await client.get<CursorResponseRoom>('/api/rooms', {params, signal})).data;
+    },
+    ...cursorPaging,
+    // 방은 금방 열리고 닫히므로 화면을 열 때마다 다시 조회한다.
+    staleTime: 0,
+  });
+}
+
+/** 방의 인원이 바뀌면 방 목록, 작품의 시청 인원, 프로필의 시청 중 표시를 다시 불러온다. */
+const invalidateWatching = (queryClient: QueryClient) =>
+  Promise.all(
+    [['rooms', 'list'], ['contents'], ['profiles']].map(queryKey => queryClient.invalidateQueries({queryKey})),
+  );
+
+export const roomStateKey = ({membershipId}: Membership) => ['rooms', 'state', membershipId];
+
+const membershipHeaders = ({membershipId}: Membership) => ({'X-Membership-Id': membershipId});
+
+/** 처음 값은 입장 응답으로 채우고, 이후는 방 이벤트로 고친다. */
+export function useRoomState(membership: Membership) {
+  return useQuery({
+    queryKey: roomStateKey(membership),
+    queryFn: async ({signal}) =>
+      (await client.get<RoomState>(`/api/rooms/${membership.roomId}`, {headers: membershipHeaders(membership), signal}))
+        .data,
+    staleTime: Infinity,
+    // 조회하는 사이 이벤트로 더 새로워졌으면 늦게 온 응답을 버린다.
+    structuralSharing: (previous, next) =>
+      previous && (previous as RoomState).version > (next as RoomState).version ? previous : next,
+  });
+}
+
+/** 만들기와 입장이 함께 쓴다. 성공하면 방 화면으로 간다. */
+function useAdmission<T>(request: (variables: T, connectionId: string) => Promise<Admission>) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: async (variables: T) => {
+      const {connectionId} = useRealtimeStore.getState();
+      if (!connectionId) throw new Error('실시간 연결이 없습니다.');
+      return {connectionId, admission: await request(variables, connectionId)};
+    },
+    onSuccess: ({connectionId, admission: {membershipId, snapshot}}) => {
+      const roomId = snapshot.room.id;
+      const membership = {roomId, membershipId, connectionId};
+      queryClient.setQueryData(roomStateKey(membership), snapshot);
+      setMembership(membership);
+      navigate(`/rooms/${roomId}`);
+    },
+    onSettled: () => void invalidateWatching(queryClient),
+  });
+}
+
+export const useCreateRoom = () =>
+  useAdmission(
+    async (room: Omit<RoomCreateRequest, 'connectionId'>, connectionId) =>
+      (await client.post<Admission>('/api/rooms', {...room, connectionId} satisfies RoomCreateRequest)).data,
+  );
+
+export const useEnterRoom = () =>
+  useAdmission(
+    async (roomId: string, connectionId) =>
+      (await client.post<Admission>(`/api/rooms/${roomId}/members`, {connectionId} satisfies RoomEnterRequest)).data,
+  );
+
+/** 방장이면 방을 끝내고, 참여자면 방에서 나간다. */
+export function useLeaveRoom() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({membership, isHost}: {membership: Membership; isHost: boolean}) => {
+      const url = `/api/rooms/${membership.roomId}`;
+      const headers = membershipHeaders(membership);
+      try {
+        await (isHost ? client.post(`${url}/close`, null, {headers}) : client.delete(`${url}/members/me`, {headers}));
+      } catch (error) {
+        // 4xx는 이미 끝났거나 나온 방이라는 뜻이므로 나간 것으로 본다.
+        if (!isAxiosError(error) || !error.response || error.response.status >= 500) throw error;
+      }
+    },
+    onSuccess: () => void invalidateWatching(queryClient),
+  });
+}

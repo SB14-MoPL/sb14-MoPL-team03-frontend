@@ -27,3 +27,13 @@ export type CursorResponseReviewDto = Schemas['CursorResponseReviewDto'];
 export type FindContentsQuery = paths['/api/contents']['get']['parameters']['query'];
 export type FindUserPlaylistsQuery = paths['/api/users/{userId}/playlists']['get']['parameters']['query'];
 export type FindReviewsQuery = paths['/api/reviews']['get']['parameters']['query'];
+export type Room = Schemas['Room'];
+export type RoomMember = Schemas['Member'];
+export type RoomState = Schemas['RoomState'];
+export type Admission = Schemas['Admission'];
+export type CursorResponseRoom = Schemas['CursorResponseRoom'];
+
+export type FindRoomsQuery = paths['/api/rooms']['get']['parameters']['query'];
+export type RoomCreateRequest = paths['/api/rooms']['post']['requestBody']['content']['application/json'];
+export type RoomEnterRequest =
+  paths['/api/rooms/{roomId}/members']['post']['requestBody']['content']['application/json'];
