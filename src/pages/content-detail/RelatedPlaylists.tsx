@@ -21,6 +21,7 @@ export default function RelatedPlaylists({content}: {content: ContentDto}) {
   const [sortBy, setSortBy] = useState<SortBy>('relevance');
   const [isCreating, setIsCreating] = useState(false);
   const query = useContentPlaylists(content.id, {
+    view: 'DETAIL',
     keywordLike: keyword || undefined,
     sortBy,
     sortDirection: 'DESCENDING',

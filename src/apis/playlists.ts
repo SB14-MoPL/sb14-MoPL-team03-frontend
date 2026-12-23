@@ -61,15 +61,15 @@ export function useGroupPlaylists(group: PlaylistGroupDto, filter: PlaylistsFilt
 
 const CONTENT_KEY = ['playlists', 'content'];
 
-/** 작품 하나에 연결된 플레이리스트. 제목과 작성자로 찾는다. */
+/** 작품 하나에 연결된 플레이리스트. 작품 상세(DETAIL)와 시청룸(ROOM)이 함께 쓰고, 제목과 작성자로 찾는다. */
 export function useContentPlaylists(
   contentId: string,
-  filter: Pick<FindContentPlaylistsQuery, 'keywordLike' | 'sortBy' | 'sortDirection'>,
+  filter: Pick<FindContentPlaylistsQuery, 'view' | 'keywordLike' | 'sortBy' | 'sortDirection'>,
 ) {
   const query = useInfiniteQuery({
     queryKey: [...CONTENT_KEY, contentId, filter],
     queryFn: async ({pageParam, signal}) => {
-      const params: FindContentPlaylistsQuery = {view: 'DETAIL', ...filter, ...pageParam, limit: 5};
+      const params: FindContentPlaylistsQuery = {...filter, ...pageParam, limit: 5};
       const path = `/api/contents/${contentId}/playlists`;
       return (await client.get<CursorResponsePlaylistCard>(path, {params, signal})).data;
     },

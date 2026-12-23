@@ -2,7 +2,8 @@ import clsx from 'clsx';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {getErrorMessage} from '@/apis/client';
-import {useLoadQueue, useRoomPlaylists} from '@/apis/rooms';
+import {useContentPlaylists} from '@/apis/playlists';
+import {useLoadQueue} from '@/apis/rooms';
 import type {Room} from '@/apis/types';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
@@ -22,7 +23,11 @@ interface LoadPlaylistDialogProps {
 export default function LoadPlaylistDialog({room, hasQueue, membership, onClose}: LoadPlaylistDialogProps) {
   const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<string>();
-  const query = useRoomPlaylists(room.contentId, keyword);
+  const query = useContentPlaylists(room.contentId, {
+    view: 'ROOM',
+    keywordLike: keyword || undefined,
+    sortDirection: 'DESCENDING',
+  });
   const {mutate: loadQueue, isPending} = useLoadQueue(membership);
   const playlists = query.data?.pages.flatMap(page => page.data) ?? [];
   const selected = playlists.find(({id}) => id === selectedId);

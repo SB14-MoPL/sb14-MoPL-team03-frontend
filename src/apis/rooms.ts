@@ -9,9 +9,7 @@ import {client} from './client';
 import {cursorPaging} from './cursor';
 import type {
   Admission,
-  CursorResponsePlaylistCard,
   CursorResponseRoom,
-  FindContentPlaylistsQuery,
   FindRoomsQuery,
   Playback,
   RoomCreateRequest,
@@ -131,25 +129,6 @@ export const useEnterRoom = () =>
     async (roomId: string, connectionId) =>
       (await client.post<Admission>(`/api/rooms/${roomId}/members`, {connectionId} satisfies RoomEnterRequest)).data,
   );
-
-/** 방장이 불러올 수 있는, 같은 작품의 플레이리스트. 제목과 작성자로 찾는다. */
-export function useRoomPlaylists(contentId: string, keyword: string) {
-  return useInfiniteQuery({
-    queryKey: ['playlists', 'room', contentId, keyword],
-    queryFn: async ({pageParam, signal}) => {
-      const params: FindContentPlaylistsQuery = {
-        view: 'ROOM',
-        keywordLike: keyword || undefined,
-        ...pageParam,
-        limit: 5,
-        sortDirection: 'DESCENDING',
-      };
-      const path = `/api/contents/${contentId}/playlists`;
-      return (await client.get<CursorResponsePlaylistCard>(path, {params, signal})).data;
-    },
-    ...cursorPaging,
-  });
-}
 
 /** 방의 영상 목록을 바꾼다. 응답이 이벤트보다 먼저 올 수 있어 응답으로도 방 상태를 고친다. */
 function useChangeQueue<T>(
