@@ -13,6 +13,7 @@ import type {
   PlaylistGroupDto,
   PlaylistItemDto,
   PlaylistUpdateRequest,
+  ReactionKind,
   VideoDto,
 } from './types';
 
@@ -123,4 +124,63 @@ export function useRemovePlaylistItem(playlistId: string) {
     mutationFn: (itemId: string) => client.delete(`/api/playlists/${playlistId}/items/${itemId}`),
     onSuccess: useInvalidatePlaylists(),
   });
+}
+
+/**
+ * 반응과 구독은 응답을 기다리지 않고 상세의 숫자와 버튼부터 바꾼다.
+ * 빠르게 여러 번 눌러도 요청은 누른 순서대로 하나씩 보내고, 마지막 요청이 끝나면 서버 값으로 맞춘다.
+ */
+function useOptimisticPlaylist<T>(
+  playlistId: string,
+  mutationFn: (variables: T) => Promise<unknown>,
+  apply: (playlist: PlaylistDto, variables: T) => PlaylistDto,
+) {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidatePlaylists();
+  const queryKey = ['playlists', 'detail', playlistId];
+  const mutationKey = ['playlists', 'optimistic', playlistId];
+  return useMutation({
+    mutationKey,
+    scope: {id: mutationKey.join('/')},
+    mutationFn,
+    onMutate: async variables => {
+      await queryClient.cancelQueries({queryKey});
+      queryClient.setQueryData<PlaylistDto>(queryKey, playlist => playlist && apply(playlist, variables));
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({mutationKey}) === 1) void invalidate();
+    },
+  });
+}
+
+/** 내 반응을 정한다. null이면 취소한다. */
+export function useSetReaction(playlistId: string) {
+  const path = `/api/playlists/${playlistId}/reaction`;
+  return useOptimisticPlaylist<ReactionKind | null>(
+    playlistId,
+    kind => (kind ? client.put(path, {kind}) : client.delete(path)),
+    (playlist, kind) => {
+      const previous = playlist.myReaction?.kind;
+      const change = (target: ReactionKind) => Number(kind === target) - Number(previous === target);
+      return {
+        ...playlist,
+        myReaction: kind && {kind},
+        likeCount: playlist.likeCount + change('LIKE'),
+        dislikeCount: playlist.dislikeCount + change('DISLIKE'),
+      };
+    },
+  );
+}
+
+export function useSetSubscription(playlistId: string) {
+  const path = `/api/playlists/${playlistId}/subscription`;
+  return useOptimisticPlaylist<boolean>(
+    playlistId,
+    isSubscribed => (isSubscribed ? client.post(path) : client.delete(path)),
+    (playlist, isSubscribed) => ({
+      ...playlist,
+      subscribedByMe: isSubscribed,
+      subscriberCount: playlist.subscriberCount + Number(isSubscribed) - Number(playlist.subscribedByMe),
+    }),
+  );
 }
