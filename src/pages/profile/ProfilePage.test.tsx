@@ -1,4 +1,4 @@
-import {screen, waitFor, within} from '@testing-library/react';
+import {fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {http, HttpResponse} from 'msw';
 import {beforeEach, expect, test, vi} from 'vitest';
 import {toUserDto} from '@/mocks/convert';
@@ -134,4 +134,50 @@ test('내 프로필에서 이름과 사진을 바꾼다', async () => {
   expect(useAuthStore.getState().user).toMatchObject({name: '지수리', profileImageUrl: '/me.png'});
   expect(body).toMatch(/name="request"[^\r\n]*\r\nContent-Type: application\/json\r\n\r\n\{"name":"지수리"\}/);
   expect(body).toMatch(/name="image"; filename="me.png"\r\nContent-Type: image\/png/);
+});
+
+test('프로필을 저장하는 동안에는 창을 닫을 수 없고, 끝나면 결과를 알리고 닫는다', async () => {
+  let finishSaving = () => {};
+  const saving = new Promise<void>(resolve => (finishSaving = resolve));
+  server.use(
+    http.patch('/api/users/:userId', async () => {
+      await saving;
+      return HttpResponse.json(toUserDto(findUser('지수')));
+    }),
+  );
+  const user = renderApp(profilePath('지수'));
+  await user.click(await screen.findByRole('button', {name: '수정'}));
+  await user.type(screen.getByLabelText('이름'), '리');
+  await user.click(screen.getByRole('button', {name: '저장'}));
+
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', {name: '프로필 수정'})).toBeInTheDocument();
+  // 바깥 클릭. 창이 열려 있는 동안 body는 pointer-events가 꺼져 있어 이벤트를 직접 보낸다.
+  fireEvent.pointerDown(document.body);
+  fireEvent.click(document.body);
+  expect(screen.getByRole('dialog', {name: '프로필 수정'})).toBeInTheDocument();
+  expect(screen.getByRole('button', {name: '취소'})).toBeDisabled();
+
+  finishSaving();
+  expect(await screen.findByText('프로필이 업데이트되었습니다')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+test('저장에 실패한 뒤 이름을 잘못 입력하면 이전 서버 오류는 지운다', async () => {
+  server.use(
+    http.patch('/api/users/:userId', () =>
+      HttpResponse.json({exceptionName: 'MoplException', message: '저장하지 못했습니다.', details: {}}, {status: 400}),
+    ),
+  );
+  const user = renderApp(profilePath('지수'));
+  await user.click(await screen.findByRole('button', {name: '수정'}));
+  const nameInput = screen.getByLabelText('이름');
+  await user.type(nameInput, '리');
+  await user.click(screen.getByRole('button', {name: '저장'}));
+  expect(await screen.findByRole('alert')).toHaveTextContent('저장하지 못했습니다.');
+
+  await user.clear(nameInput);
+  await user.click(screen.getByRole('button', {name: '저장'}));
+  expect(await screen.findByText('이름은 최소 2자 이상이어야 합니다')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('저장하지 못했습니다.')).not.toBeInTheDocument());
 });
