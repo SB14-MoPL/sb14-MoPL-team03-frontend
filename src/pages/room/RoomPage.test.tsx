@@ -105,6 +105,19 @@ test('끝난 방에 들어가면 안내하고 목록을 다시 불러온다', as
   expect(await screen.findByText(/열려 있는 시청룸이 없습니다/)).toBeInTheDocument();
 });
 
+test('끝난 방의 주소에서 입장하면 끝난 방이라고 알리고 입장 버튼을 없앤다', async () => {
+  const {id} = findRoom(QUIET_ROOM).room;
+  closeRoom(id, 'HOST_CLOSED');
+  const user = renderApp(`/rooms/${id}`);
+  await clickWhenEnabled(user, '입장');
+  await user.click(await screen.findByRole('button', {name: '닫기'}));
+
+  expect(screen.getByRole('heading', {name: '종료된 시청룸입니다', level: 1})).toBeInTheDocument();
+  expect(screen.queryByRole('button', {name: '입장'})).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', {name: '작품 목록으로'}));
+  expect(await screen.findByLabelText('검색어를 입력하세요')).toBeInTheDocument();
+});
+
 test('다른 창에서 참여 중이면 입장과 만들기를 거절한 이유를 보여준다', async () => {
   addMember(findRoom(null).room.id, createMember(findUser('지수'), 'VIEWER', null));
   const user = renderApp(contentPath());

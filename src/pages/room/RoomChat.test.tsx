@@ -145,7 +145,8 @@ test('방장이 30초가 지나 돌아오면 종료된 방이라고 알린다', 
   expect(findOpenRooms().some(({room}) => room.id === id)).toBe(false);
   expect(screen.queryByText('시청룸으로 돌아가는 중입니다')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', {name: '닫기'}));
-  expect(screen.getByRole('heading', {name: '시청룸에 들어가 있지 않습니다'})).toBeInTheDocument();
+  expect(screen.getByRole('heading', {name: '종료된 시청룸입니다'})).toBeInTheDocument();
+  expect(screen.queryByRole('button', {name: '입장'})).not.toBeInTheDocument();
 });
 
 test('방장이 방을 끝낸 뒤 뒤로 가도 자동으로 입장하지 않는다', async () => {

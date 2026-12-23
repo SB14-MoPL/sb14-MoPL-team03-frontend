@@ -45,6 +45,7 @@ function RoomLobby({roomId}: {roomId: string}) {
   const triedRef = useRef<string>(null);
   /** 입장하지 못한 연결. 다시 연결되면 또 시도한다. */
   const [failedConnectionId, setFailedConnectionId] = useState<string | null>(null);
+  const [isEnded, setIsEnded] = useState(false);
   const isReturning = isHost && (!connectionId || connectionId !== failedConnectionId);
 
   const enter = () =>
@@ -52,6 +53,7 @@ function RoomLobby({roomId}: {roomId: string}) {
       onError: enterError => {
         setFailedConnectionId(connectionId);
         const status = isAxiosError(enterError) ? enterError.response?.status : undefined;
+        if (status === 410) setIsEnded(true);
         if (status === 404 || status === 410) setHostedRoom(null); // 끝난 방이다.
       },
     });
@@ -63,23 +65,29 @@ function RoomLobby({roomId}: {roomId: string}) {
     returnToRoom();
   }, [isHost, connectionId]);
 
+  let title = '시청룸에 들어가 있지 않습니다';
+  let description = '새로고침하거나 연결이 끊기면 시청룸에서 퇴장됩니다. 이어서 보려면 다시 입장해 주세요.';
+  if (isEnded) {
+    title = '종료된 시청룸입니다';
+    description = '이 방은 끝나서 다시 입장할 수 없습니다. 작품 목록에서 다른 방을 골라 주세요.';
+  } else if (isReturning) {
+    title = '시청룸으로 돌아가는 중입니다';
+    description = '연결이 끊긴 뒤 30초 안에 돌아오면 멈춘 위치부터 이어서 진행합니다. 30초가 지나면 방이 종료됩니다.';
+  }
+
   return (
     <div className='flex min-h-full flex-col items-center justify-center gap-5 px-5 py-20 text-center'>
-      <h1 className='text-header1-sb leading-snug text-gray-50'>
-        {isReturning ? '시청룸으로 돌아가는 중입니다' : '시청룸에 들어가 있지 않습니다'}
-      </h1>
-      <p className='text-body2-m-140 text-gray-400'>
-        {isReturning
-          ? '연결이 끊긴 뒤 30초 안에 돌아오면 멈춘 위치부터 이어서 진행합니다. 30초가 지나면 방이 종료됩니다.'
-          : '새로고침하거나 연결이 끊기면 시청룸에서 퇴장됩니다. 이어서 보려면 다시 입장해 주세요.'}
-      </p>
+      <h1 className='text-header1-sb leading-snug text-gray-50'>{title}</h1>
+      <p className='text-body2-m-140 text-gray-400'>{description}</p>
       <div className='flex gap-2'>
         <Button variant='secondary' onClick={() => navigate('/contents')}>
           작품 목록으로
         </Button>
-        <Button disabled={isPending || !connectionId} onClick={enter}>
-          입장
-        </Button>
+        {!isEnded && (
+          <Button disabled={isPending || !connectionId} onClick={enter}>
+            입장
+          </Button>
+        )}
       </div>
       {error && <EnterErrorDialog error={error} onClose={reset} />}
     </div>
