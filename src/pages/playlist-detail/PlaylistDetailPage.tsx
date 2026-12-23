@@ -10,7 +10,9 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import {ErrorState, Loading} from '@/components/ui/StateMessage';
 import {useAuthStore} from '@/stores/authStore';
+import CommentSection from './CommentSection';
 import EditPlaylistDialog from './EditPlaylistDialog';
+import PlaylistReactions from './PlaylistReactions';
 import VideoSection from './VideoSection';
 
 export default function PlaylistDetailPage() {
@@ -32,7 +34,8 @@ function PlaylistDetail({playlist, updatedAt}: {playlist: PlaylistDto; updatedAt
   const deletePlaylist = useDeletePlaylist(playlist.id);
   const [dialog, setDialog] = useState<'edit' | 'delete'>();
   const closeDialog = () => setDialog(undefined);
-  const canEdit = playlist.owner.userId === user?.id || user?.role === 'ADMIN';
+  const isMine = playlist.owner.userId === user?.id;
+  const canEdit = isMine || user?.role === 'ADMIN';
 
   const handleDelete = () =>
     deletePlaylist.mutate(undefined, {
@@ -57,6 +60,7 @@ function PlaylistDetail({playlist, updatedAt}: {playlist: PlaylistDto; updatedAt
         <div className='flex flex-wrap items-start justify-between gap-4'>
           <h1 className='min-w-0 text-header1-sb leading-snug wrap-anywhere'>{playlist.title}</h1>
           <div className='flex flex-wrap items-center gap-2'>
+            <PlaylistReactions playlist={playlist} isMine={isMine} />
             {canEdit && (
               <>
                 <Button variant='secondary' onClick={() => setDialog('edit')}>
@@ -81,6 +85,9 @@ function PlaylistDetail({playlist, updatedAt}: {playlist: PlaylistDto; updatedAt
       </p>
 
       <VideoSection playlist={playlist} updatedAt={updatedAt} canEdit={canEdit} />
+      <div className='mt-11'>
+        <CommentSection playlistId={playlist.id} />
+      </div>
 
       {dialog === 'edit' && <EditPlaylistDialog playlist={playlist} onClose={closeDialog} />}
       {dialog === 'delete' && (
