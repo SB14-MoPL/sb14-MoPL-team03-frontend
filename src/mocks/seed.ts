@@ -23,6 +23,20 @@ export interface MockReview {
   updatedAt: string;
 }
 
+export interface MockConversation {
+  id: string;
+  userIds: [string, string];
+  /** 회원 ID → 받은 메시지 중 마지막으로 읽은 것 */
+  lastReadMessageIds: Record<string, string>;
+}
+export interface MockMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  content: string;
+  createdAt: string;
+}
+
 /** 실행할 때마다 같은 ID가 나오도록 번호로 UUID를 만든다. */
 const seedId = (kind: number, index: number) => `0000000${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`;
 const hoursAgo = (hours: number) => new Date(Date.UTC(2026, 11, 23) - hours * 3_600_000).toISOString();
@@ -110,6 +124,44 @@ const NOTIFICATIONS: [NotificationDto['kind'], string, string][] = [
   ]),
 ];
 
+// 상대와 번갈아 보낸 메시지. 상대가 먼저 보냈고, 지수는 상대가 마지막으로 보낸 대화만 안 읽었다. [상대 번호, 메시지들]
+const CONVERSATIONS: [number, string[]][] = [
+  [
+    1,
+    [
+      '안녕하세요. 플레이리스트 잘 봤어요.',
+      '고마워요. 어떤 영상이 좋았어요?',
+      '감독 인터뷰가 제일 좋았어요.',
+      '저도 그 영상을 좋아해요.',
+      '다른 목록도 만들 거예요?',
+      '골목 탐정단으로 하나 만들었어요.',
+      '1화 하이라이트 맞죠?',
+      '네, 2화 전에 보려고요.',
+      '구독해 둘게요.',
+      '고마워요. 영상 더 추가할게요.',
+      '혹시 시청룸도 자주 여세요?',
+      '주말에 가끔 열어요.',
+      '다음에 열면 저도 갈게요.',
+      '팔로우하면 알림이 가요.',
+      '방금 팔로우했어요.',
+      '저도 팔로우했어요.',
+      '밤의 등대는 보셨어요?',
+      '아직 예고편만 봤어요.',
+      '그럼 같이 봐요.',
+      '좋아요. 언제가 편해요?',
+      '저녁 여덟 시 이후요.',
+      '저도 그때가 좋아요.',
+      '메이킹 영상도 같이 볼까요?',
+      '네, 링크 준비해 둘게요.',
+      '기대되네요.',
+      '내일 다시 이야기해요.',
+      '오늘 같이 볼래요?',
+      '좋아요. 방 열게요.',
+    ],
+  ],
+  [2, ['새벽 주방 보셨어요?', '아직이요. 재미있어요?', '네, 이번 주말에 같이 봐요.']],
+];
+
 /** 외부 이미지 없이 쓰는 포스터. 와이어프레임처럼 색과 제목만 그린다. */
 function posterUrl(title: string, hue: number) {
   const words = title.split(' ');
@@ -165,5 +217,32 @@ export function createSeed() {
       level: 'INFO',
     };
   });
-  return {users, contents, reviews, notifications, session: null as {userId: string; accessToken: string} | null};
+  const conversations: MockConversation[] = [];
+  const messages: MockMessage[] = [];
+  for (const [i, [partner, contents]] of CONVERSATIONS.entries()) {
+    const conversationId = seedId(6, i + 1);
+    const userIds: [string, string] = [users[0]!.id, users[partner]!.id];
+    contents.forEach((content, j) =>
+      messages.push({
+        id: seedId(7, i * 100 + j + 1),
+        conversationId,
+        senderId: userIds[j % 2 === 0 ? 1 : 0],
+        content,
+        createdAt: hoursAgo(i + 1 + (contents.length - j) / 20),
+      }),
+    );
+    const lastSent = messages.findLast(({senderId}) => senderId === userIds[0])!;
+    const lastReadMessageIds: Record<string, string> = {[userIds[1]]: lastSent.id};
+    if (contents.length % 2 === 0) lastReadMessageIds[userIds[0]] = messages.at(-2)!.id;
+    conversations.push({id: conversationId, userIds, lastReadMessageIds});
+  }
+  return {
+    users,
+    contents,
+    reviews,
+    notifications,
+    conversations,
+    messages,
+    session: null as {userId: string; accessToken: string} | null,
+  };
 }
