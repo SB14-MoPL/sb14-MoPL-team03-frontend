@@ -1,4 +1,6 @@
 import {delay, http} from 'msw';
+import {eventStreamHandlers} from '../realtime/eventStream';
+import {stompHandlers} from '../realtime/stompServer';
 import {fail, forbidden} from '../respond';
 import {authHandlers} from './auth';
 import {contentHandlers} from './contents';
@@ -17,6 +19,8 @@ export const handlers = [
   ...userHandlers,
   ...contentHandlers,
   ...reviewHandlers,
+  ...eventStreamHandlers,
+  ...stompHandlers,
 
   // 위에 없는 API가 백엔드로 새지 않게 막는다. 항상 마지막에 둔다.
   http.all('/api/*', ({request}) =>
