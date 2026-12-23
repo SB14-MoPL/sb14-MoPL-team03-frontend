@@ -1,0 +1,116 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-weight: 45 920;
+  font-display: swap;
+  src: url('./assets/fonts/PretendardVariable.woff2') format('woff2');
+}
+
+/* 와이어프레임의 색과 글자 크기. 글자 클래스 이름(text-body2-m 등)도 와이어프레임과 같다. */
+@theme {
+  --font-sans: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', sans-serif;
+
+  /* 기본 팔레트를 지워 아래에 없는 색은 쓸 수 없게 한다 */
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
+  --color-background: #010102;
+  --color-red-notification: #ce0045;
+  --color-pink-400: #ff687e;
+  --color-pink-500: #ff4a64;
+  --color-pink-600: #e5435a;
+  --color-pink-700: #cc3c50;
+  --color-gray-50: #fafafa;
+  --color-gray-100: #f2f2f3;
+  --color-gray-200: #dfdfe2;
+  --color-gray-300: #ccccd6;
+  --color-gray-400: #aaaab1;
+  --color-gray-500: #828291;
+  --color-gray-600: #676777;
+  --color-gray-700: #565666;
+  --color-gray-800: #34343d;
+  --color-gray-900: #212126;
+  --color-gray-950: #131316;
+
+  --text-header1-b: 1.5rem;
+  --text-header1-b--line-height: 1;
+  --text-header1-b--letter-spacing: -0.03rem;
+  --text-header1-b--font-weight: 700;
+  --text-header1-sb: 1.5rem;
+  --text-header1-sb--line-height: 1;
+  --text-header1-sb--letter-spacing: -0.03rem;
+  --text-header1-sb--font-weight: 600;
+  --text-title1-b: 1.25rem;
+  --text-title1-b--line-height: 1;
+  --text-title1-b--letter-spacing: -0.025rem;
+  --text-title1-b--font-weight: 700;
+  --text-title1-sb: 1.25rem;
+  --text-title1-sb--line-height: 1;
+  --text-title1-sb--letter-spacing: -0.025rem;
+  --text-title1-sb--font-weight: 600;
+  --text-body1-b: 1.125rem;
+  --text-body1-b--line-height: 1;
+  --text-body1-b--letter-spacing: -0.0225rem;
+  --text-body1-b--font-weight: 700;
+  --text-body1-m: 1.125rem;
+  --text-body1-m--line-height: 1;
+  --text-body1-m--letter-spacing: -0.0225rem;
+  --text-body1-m--font-weight: 500;
+  --text-body2-m: 1rem;
+  --text-body2-m--line-height: 1;
+  --text-body2-m--letter-spacing: -0.02rem;
+  --text-body2-m--font-weight: 500;
+  --text-body2-m-140: 1rem;
+  --text-body2-m-140--line-height: 1.4;
+  --text-body2-m-140--letter-spacing: -0.02rem;
+  --text-body2-m-140--font-weight: 500;
+  --text-body2-sb: 1rem;
+  --text-body2-sb--line-height: 1;
+  --text-body2-sb--letter-spacing: -0.02rem;
+  --text-body2-sb--font-weight: 600;
+  --text-body3-b: 0.875rem;
+  --text-body3-b--line-height: 1;
+  --text-body3-b--letter-spacing: -0.0175rem;
+  --text-body3-b--font-weight: 700;
+  --text-body3-m: 0.875rem;
+  --text-body3-m--line-height: 1;
+  --text-body3-m--letter-spacing: -0.0175rem;
+  --text-body3-m--font-weight: 500;
+  --text-body3-m-150: 0.875rem;
+  --text-body3-m-150--line-height: 1.5;
+  --text-body3-m-150--letter-spacing: -0.0175rem;
+  --text-body3-m-150--font-weight: 500;
+  --text-body3-sb: 0.875rem;
+  --text-body3-sb--line-height: 1;
+  --text-body3-sb--letter-spacing: -0.0175rem;
+  --text-body3-sb--font-weight: 600;
+  --text-caption1-m: 0.75rem;
+  --text-caption1-m--line-height: 1;
+  --text-caption1-m--letter-spacing: -0.015rem;
+  --text-caption1-m--font-weight: 500;
+}
+
+@layer base {
+  body {
+    background: var(--color-background);
+    color: var(--color-white);
+    color-scheme: dark;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-pink-400);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-color: var(--color-gray-700) transparent;
+    scrollbar-width: thin;
+  }
+}
