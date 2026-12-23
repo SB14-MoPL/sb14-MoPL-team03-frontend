@@ -13,7 +13,7 @@
 | [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 준비 중 |
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 준비 중 |
 | [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 준비 중 |
-| [프로필](#프로필) | `/profiles/:userId` | 회원 | 준비 중 |
+| [프로필](#프로필) | `/profiles/:userId` | 회원 | 완료 |
 | [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
 | [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 준비 중 |
 | [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (알림, 공개 채팅 제외) |
@@ -55,6 +55,7 @@
 - 코드: `src/pages/content-detail`
 - API: `GET /api/contents/{contentId}`, `GET`·`POST /api/reviews`, `PATCH`·`DELETE /api/reviews/{reviewId}`
 - 상태: 불러오는 중, 상세, 오류. 리뷰 창은 목록, 작성·수정, 삭제 확인을 오갑니다.
+- 리뷰 작성자를 누르면 [프로필 팝업](#프로필)이 열립니다.
 - 내 리뷰는 `myReview`로 받아 목록 맨 위에 따로 보여줍니다. 내 리뷰가 있으면 작성 버튼이 없습니다.
 - 관리자는 다른 회원의 리뷰도 수정하고 삭제할 수 있습니다.
 - 남은 일: 활성 시청룸(`GET`·`POST /api/rooms`), 관련 플레이리스트(`GET /api/contents/{contentId}/playlists`)
@@ -73,7 +74,13 @@
 
 ## 프로필
 
-- API: `GET`·`PATCH /api/users/{userId}`, `GET /api/users/{userId}/playlists`, `/api/follows`, `GET /api/users/{watcherId}/watching-sessions`
+- 코드: `src/pages/profile`, 팝업은 `src/components/ProfilePopup.tsx`
+- API: `GET`·`PATCH /api/users/{userId}`, `GET /api/users/{userId}/playlists`, `POST /api/follows`, `DELETE /api/follows/{followId}`
+- 상태: 불러오는 중, 프로필, 오류. 플레이리스트는 탭마다 불러오는 중, 목록, 결과 없음, 오류가 있습니다.
+- 팔로우 상태, 팔로워·팔로우 수, 시청 중인 작품은 `GET /api/users/{userId}` 응답에 모두 들어 있습니다. 그래서 팔로우 수 조회와 `watching-sessions` API는 따로 부르지 않습니다.
+- 내 프로필에는 수정 버튼이, 다른 회원의 프로필에는 팔로우와 메시지 보내기 버튼이 있습니다. 메시지 보내기는 `/conversations?userId={userId}`로 갑니다.
+- 회원의 이름이나 사진을 보여주는 화면에서는 `ProfilePopup`으로 감쌉니다. 누르면 그 자리에 팝업이 열립니다. 프로필과 같은 데이터를 써서 팔로우 상태가 함께 바뀝니다.
+- 남은 일: 플레이리스트 한 줄(`PlaylistRow.tsx`)을 공통 카드로 바꾸기, 시청룸에서 팝업의 다른 화면 버튼을 누를 때 나갈지 확인하기
 
 ## 메시지
 
