@@ -7,7 +7,7 @@ import {useAuthStore} from '@/stores/authStore';
 export default function MemberList({state: {members}}: {state: RoomState}) {
   const myId = useAuthStore(state => state.user?.id);
   return (
-    <section aria-label='참여자' className='border-b border-gray-800 px-5 pt-[22px] pb-3 lg:px-[26px]'>
+    <section aria-label='참여자' className='shrink-0 border-b border-gray-800 px-5 pt-[22px] pb-3 lg:px-[26px]'>
       <h2 className='text-body3-b text-gray-300'>참여자 {members.length}명</h2>
       <ul className='mt-1.5 max-h-[205px] overflow-y-auto'>
         {members.map(({user, role, state}) => (

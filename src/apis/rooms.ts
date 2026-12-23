@@ -1,6 +1,8 @@
 import {type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {isAxiosError} from 'axios';
 import {useNavigate} from 'react-router';
+import {toast} from 'sonner';
+import {useAuthStore} from '@/stores/authStore';
 import {useRealtimeStore} from '@/stores/realtimeStore';
 import {type Membership, setMembership} from '@/stores/roomStore';
 import {client} from './client';
@@ -53,7 +55,10 @@ export interface RoomSnapshot extends RoomState {
 
 export const getClockOffset = ({serverTime}: Playback) => Date.parse(serverTime) - Date.now();
 
-const toSnapshot = (state: RoomState): RoomSnapshot => ({...state, clockOffsetMs: getClockOffset(state.playback)});
+export const toSnapshot = (state: RoomState): RoomSnapshot => ({
+  ...state,
+  clockOffsetMs: getClockOffset(state.playback),
+});
 
 /** 처음 값은 입장 응답으로 채우고, 이후는 방 이벤트로 고친다. */
 export function useRoomState(membership: Membership) {
@@ -75,6 +80,11 @@ export function useRoomState(membership: Membership) {
   });
 }
 
+/** 시청룸 주소와 함께 브라우저 기록에 남기는 값. 새로고침해도 남는다. */
+export interface RoomLocationState {
+  isHost?: boolean;
+}
+
 /** 만들기와 입장이 함께 쓴다. 성공하면 방 화면으로 간다. */
 function useAdmission<T>(request: (variables: T, connectionId: string) => Promise<Admission>) {
   const queryClient = useQueryClient();
@@ -85,12 +95,15 @@ function useAdmission<T>(request: (variables: T, connectionId: string) => Promis
       if (!connectionId) throw new Error('실시간 연결이 없습니다.');
       return {connectionId, admission: await request(variables, connectionId)};
     },
-    onSuccess: ({connectionId, admission: {membershipId, snapshot}}) => {
+    onSuccess: ({connectionId, admission: {membershipId, resumed, snapshot}}) => {
       const roomId = snapshot.room.id;
       const membership = {roomId, membershipId, connectionId};
       queryClient.setQueryData(roomStateKey(membership), toSnapshot(snapshot));
       setMembership(membership);
-      navigate(`/rooms/${roomId}`);
+      if (resumed) toast('다시 연결됐습니다. 끊긴 위치부터 이어서 진행합니다.');
+      // 방장이면 표시를 남겨, 새로고침하거나 연결이 끊겼을 때 자동으로 돌아오게 한다.
+      const isHost = snapshot.room.host.userId === useAuthStore.getState().user?.id;
+      navigate(`/rooms/${roomId}`, {state: {isHost} satisfies RoomLocationState});
     },
     onSettled: () => void invalidateWatching(queryClient),
   });

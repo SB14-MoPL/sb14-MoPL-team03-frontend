@@ -1,11 +1,12 @@
-import {getClockOffset, type RoomSnapshot} from '@/apis/rooms';
-import type {Playback, PlaylistItemDto, RoomMember} from '@/apis/types';
+import {getClockOffset, type RoomSnapshot, toSnapshot} from '@/apis/rooms';
+import type {Playback, PlaylistItemDto, RoomMember, RoomState} from '@/apis/types';
 
 /** /sub/rooms/{roomId}/events로 오는 이벤트 */
 export type RoomEvent = {roomId: string; version: number} & (
   | {type: 'MEMBERS'; payload: RoomMember[]}
   | {type: 'QUEUE'; payload: {queue: PlaylistItemDto[]; playback: Playback}}
   | {type: 'PLAYBACK'; payload: Playback}
+  | {type: 'HOST_AWAY' | 'HOST_BACK'; payload: RoomState}
   | {type: 'CLOSED'; payload: {reason: string; closedAt: string}}
 );
 
@@ -26,6 +27,9 @@ export function applyRoomEvent(state: RoomSnapshot, event: RoomEvent): RoomSnaps
     }
     case 'PLAYBACK':
       return {...state, version, playback: event.payload, clockOffsetMs: getClockOffset(event.payload)};
+    case 'HOST_AWAY':
+    case 'HOST_BACK':
+      return {...toSnapshot(event.payload), version};
     default:
       return null;
   }
