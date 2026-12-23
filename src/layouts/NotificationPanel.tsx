@@ -5,16 +5,9 @@ import {getErrorMessage} from '@/apis/client';
 import {useNotifications} from '@/apis/notifications';
 import type {NotificationDto} from '@/apis/types';
 import bellIcon from '@/assets/icons/bell.svg';
+import {timeAgo} from '@/components/timeAgo';
 import InfiniteScroll from '@/components/ui/InfiniteScroll';
 import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
-
-function formatTimeAgo(date: string) {
-  const minutes = Math.floor((Date.now() - Date.parse(date)) / 60_000);
-  if (minutes < 1) return '방금 전';
-  if (minutes < 60) return `${minutes}분 전`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)}시간 전`;
-  return `${Math.floor(minutes / 1440)}일 전`;
-}
 
 /** 헤더의 종 모양 버튼과 오른쪽에 열리는 알림함 */
 export default function NotificationPanel() {
@@ -85,7 +78,7 @@ function NotificationItem({notification: {title, content, updatedAt}}: {notifica
       <div className='flex items-center justify-between gap-3'>
         <p className='text-body2-sb text-gray-100'>{title}</p>
         <time dateTime={updatedAt} className='shrink-0 text-caption1-m text-gray-400'>
-          {formatTimeAgo(updatedAt)}
+          {timeAgo(updatedAt)}
         </time>
       </div>
       <p className='text-body3-m-150 wrap-anywhere text-gray-400'>{content}</p>
