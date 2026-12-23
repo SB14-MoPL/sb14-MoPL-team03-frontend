@@ -1,6 +1,6 @@
-import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useInfiniteQuery, useMutation, useMutationState, useQuery, useQueryClient} from '@tanstack/react-query';
 import {client} from './client';
-import {cursorPaging} from './cursor';
+import {cursorPaging, useForgetPreviousFilters} from './cursor';
 import type {
   CursorResponseGroup,
   CursorResponseItem,
@@ -19,23 +19,28 @@ import type {
 
 export type PlaylistsFilter = Pick<FindPlaylistsQuery, 'typeEqual' | 'keywordLike' | 'sortBy' | 'sortDirection'>;
 
+/** 플레이리스트 탭의 작품 목록과 작품별 묶음 */
+const TAB_KEY = ['playlists', 'tab'];
+
 /** 작품별로 묶은 플레이리스트. 묶음마다 처음 5개가 들어 있다. */
 export function usePlaylistGroups(filter: PlaylistsFilter) {
-  return useInfiniteQuery({
-    queryKey: ['playlists', 'groups', filter],
+  const query = useInfiniteQuery({
+    queryKey: [...TAB_KEY, 'groups', filter],
     queryFn: async ({pageParam, signal}) => {
       const params: FindPlaylistsQuery = {...filter, ...pageParam, limit: 4};
       return (await client.get<CursorResponseGroup>('/api/playlists', {params, signal})).data;
     },
     ...cursorPaging,
   });
+  useForgetPreviousFilters(TAB_KEY, filter);
+  return query;
 }
 
 /** 묶음 하나를 이어서 불러온다. 처음 5개는 묶음 목록에서 받은 것을 그대로 쓴다. */
 export function useGroupPlaylists(group: PlaylistGroupDto, filter: PlaylistsFilter, groupUpdatedAt: number) {
   const {keywordLike, sortBy, sortDirection} = filter;
   return useInfiniteQuery({
-    queryKey: ['playlists', 'group', group.content.id, {keywordLike, sortBy, sortDirection}],
+    queryKey: [...TAB_KEY, 'group', group.content.id, filter],
     queryFn: async ({pageParam, signal}) => {
       const params: FindContentPlaylistsQuery = {
         view: 'TAB',
@@ -142,61 +147,62 @@ export function useRemovePlaylistItem(playlistId: string) {
   });
 }
 
+/** 내 반응이나 구독의 새 값. 반응이 null이면 취소한다. */
+type MyPlaylistChange = {myReaction: ReactionKind | null} | {subscribedByMe: boolean};
+
+function sendMyChange(playlistId: string, change: MyPlaylistChange) {
+  const path = `/api/playlists/${playlistId}`;
+  if ('subscribedByMe' in change) {
+    return change.subscribedByMe ? client.post(`${path}/subscription`) : client.delete(`${path}/subscription`);
+  }
+  const kind = change.myReaction;
+  return kind ? client.put(`${path}/reaction`, {kind}) : client.delete(`${path}/reaction`);
+}
+
+/** 바꾼 값과 그에 맞는 숫자를 채운다. 이미 반영된 변경을 다시 넣어도 결과가 같다. */
+function applyMyChange(playlist: PlaylistDto, change: MyPlaylistChange): PlaylistDto {
+  if ('subscribedByMe' in change) {
+    const {subscribedByMe} = change;
+    const subscriberCount = playlist.subscriberCount + Number(subscribedByMe) - Number(playlist.subscribedByMe);
+    return {...playlist, subscribedByMe, subscriberCount};
+  }
+  const kind = change.myReaction;
+  const previous = playlist.myReaction?.kind;
+  const difference = (target: ReactionKind) => Number(kind === target) - Number(previous === target);
+  return {
+    ...playlist,
+    myReaction: kind && {kind},
+    likeCount: playlist.likeCount + difference('LIKE'),
+    dislikeCount: playlist.dislikeCount + difference('DISLIKE'),
+  };
+}
+
 /**
- * 반응과 구독은 응답을 기다리지 않고 상세의 숫자와 버튼부터 바꾼다.
- * 빠르게 여러 번 눌러도 요청은 누른 순서대로 하나씩 보내고, 마지막 요청이 끝나면 서버 값으로 맞춘다.
+ * 반응과 구독은 응답을 기다리지 않고 화면부터 바꾼다.
+ * 아직 보내는 중인 변경은 캐시에 넣지 않고 겹쳐서 보여주므로, 실패하면 그 변경만 저절로 빠진다.
+ * 요청은 누른 순서대로 하나씩 보내고, 마지막 요청이 끝나면 서버 값으로 맞춘다.
  */
-function useOptimisticPlaylist<T>(
-  playlistId: string,
-  mutationFn: (variables: T) => Promise<unknown>,
-  apply: (playlist: PlaylistDto, variables: T) => PlaylistDto,
-) {
+export function useMyPlaylistChange(saved: PlaylistDto) {
   const queryClient = useQueryClient();
   const invalidate = useInvalidatePlaylists();
-  const queryKey = ['playlists', 'detail', playlistId];
-  const mutationKey = ['playlists', 'optimistic', playlistId];
-  return useMutation({
+  const mutationKey = ['playlists', 'my-change', saved.id];
+  const {mutateAsync} = useMutation({
     mutationKey,
     scope: {id: mutationKey.join('/')},
-    mutationFn,
-    onMutate: async variables => {
+    mutationFn: (change: MyPlaylistChange) => sendMyChange(saved.id, change),
+    onSuccess: async (_, change) => {
+      const queryKey = ['playlists', 'detail', saved.id];
+      // 바뀌기 전에 시작한 조회가 늦게 도착해 덮어쓰지 않게 한다.
       await queryClient.cancelQueries({queryKey});
-      queryClient.setQueryData<PlaylistDto>(queryKey, playlist => playlist && apply(playlist, variables));
+      queryClient.setQueryData<PlaylistDto>(queryKey, playlist => playlist && applyMyChange(playlist, change));
     },
     onSettled: () => {
       if (queryClient.isMutating({mutationKey}) === 1) void invalidate();
     },
   });
-}
-
-/** 내 반응을 정한다. null이면 취소한다. */
-export function useSetReaction(playlistId: string) {
-  const path = `/api/playlists/${playlistId}/reaction`;
-  return useOptimisticPlaylist<ReactionKind | null>(
-    playlistId,
-    kind => (kind ? client.put(path, {kind}) : client.delete(path)),
-    (playlist, kind) => {
-      const previous = playlist.myReaction?.kind;
-      const change = (target: ReactionKind) => Number(kind === target) - Number(previous === target);
-      return {
-        ...playlist,
-        myReaction: kind && {kind},
-        likeCount: playlist.likeCount + change('LIKE'),
-        dislikeCount: playlist.dislikeCount + change('DISLIKE'),
-      };
-    },
-  );
-}
-
-export function useSetSubscription(playlistId: string) {
-  const path = `/api/playlists/${playlistId}/subscription`;
-  return useOptimisticPlaylist<boolean>(
-    playlistId,
-    isSubscribed => (isSubscribed ? client.post(path) : client.delete(path)),
-    (playlist, isSubscribed) => ({
-      ...playlist,
-      subscribedByMe: isSubscribed,
-      subscriberCount: playlist.subscriberCount + Number(isSubscribed) - Number(playlist.subscribedByMe),
-    }),
-  );
+  const pending = useMutationState({
+    filters: {mutationKey, status: 'pending'},
+    select: mutation => mutation.state.variables as MyPlaylistChange,
+  });
+  return {playlist: pending.reduce(applyMyChange, saved), change: mutateAsync};
 }

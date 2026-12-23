@@ -75,7 +75,7 @@
 - 코드: `src/pages/playlist-detail`, 유튜브 플레이어 스크립트는 `src/components/youtubeApi.ts`에서 불러옵니다.
 - API: `GET`·`PATCH`·`DELETE /api/playlists/{playlistId}`, `GET`·`POST /api/playlists/{playlistId}/items`, `DELETE /api/playlists/{playlistId}/items/{itemId}`, `PUT`·`DELETE /api/playlists/{playlistId}/reaction`, `POST`·`DELETE /api/playlists/{playlistId}/subscription`, `GET`·`POST /api/playlists/{playlistId}/comments`, `PATCH`·`DELETE /api/playlists/{playlistId}/comments/{commentId}`
 - 상태: 불러오는 중, 상세, 오류(없거나 삭제된 플레이리스트 포함). 영상과 댓글은 이어서 불러오는 중, 이어서 불러오기 실패가 따로 있고, 댓글은 없을 때와 오류 화면도 있습니다.
-- 영상은 추가한 순서로 5개씩 이어서 불러옵니다. 첫 5개는 상세 응답에 들어 있습니다.
+- 영상은 추가한 순서로 5개씩 이어서 불러옵니다. 첫 5개는 상세 응답에 들어 있습니다. 영상을 추가하면 끝까지 불러와 새 영상을 보여줍니다.
 - 영상을 누르면 오른쪽 아래 작은 플레이어로 재생합니다. 이 화면을 나가면 닫힙니다. 서버에 저장하는 값은 없습니다.
 - 제목·설명 수정, 삭제, 영상 추가와 빼기는 작성자와 관리자에게만 보입니다.
 - 좋아요와 싫어요는 하나만 고를 수 있고, 같은 버튼을 다시 누르면 취소됩니다. 구독 버튼은 다른 회원의 플레이리스트에만 보입니다. 숫자와 버튼은 응답을 기다리지 않고 바뀝니다.

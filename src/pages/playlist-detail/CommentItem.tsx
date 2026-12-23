@@ -62,6 +62,7 @@ export default function CommentItem({comment, onDelete}: {comment: CommentDto; o
           <Button
             variant='secondary'
             className='h-[54px] rounded-xl px-[18px]'
+            disabled={updateComment.isPending}
             onClick={() => {
               updateComment.reset();
               setIsEditing(false);

@@ -29,3 +29,17 @@ test('검색어와 유형으로 거른다', async () => {
   await user.click(screen.getByRole('button', {name: '영화'}));
   expect(await screen.findByText('콘텐츠가 없습니다.')).toBeInTheDocument();
 });
+
+test('이미 본 정렬로 돌아와도 첫 페이지부터 다시 불러온다', async () => {
+  signInAs('jisu@example.com');
+  const user = renderApp('/contents');
+  await screen.findByText('밤의 등대');
+  act(scrollToEnd);
+  await waitFor(() => expect(cards()).toHaveLength(36));
+
+  await user.selectOptions(screen.getByLabelText('정렬'), '평점순');
+  await waitFor(() => expect(cards()[0]).toBe('한강 FC 대 남산 유나이티드'));
+  await user.selectOptions(screen.getByLabelText('정렬'), '최신순');
+  await waitFor(() => expect(cards()[0]).toBe('밤의 등대'));
+  expect(cards()).toHaveLength(18);
+});

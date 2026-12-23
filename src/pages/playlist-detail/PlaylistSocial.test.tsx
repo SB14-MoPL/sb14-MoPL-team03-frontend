@@ -48,6 +48,68 @@ test('응답이 오기 전에 구독 상태가 바뀌고, 실패하면 이유를
   expect(screen.getByText('구독자 0명')).toBeInTheDocument();
 });
 
+test('요청과 재조회가 모두 실패해도 누르기 전 값으로 돌아간다', async () => {
+  signInAs('jisu@example.com');
+  const user = open('OST와 해석');
+  await screen.findByRole('button', {name: '구독'});
+  const fail = () => HttpResponse.json({message: '잠시 이용할 수 없습니다.'}, {status: 400});
+  server.use(
+    http.get('/api/playlists/:playlistId', fail),
+    http.post('/api/playlists/:playlistId/subscription', fail),
+    http.put('/api/playlists/:playlistId/reaction', fail),
+  );
+
+  await user.click(screen.getByRole('button', {name: '구독'}));
+  await user.click(screen.getByRole('button', {name: '좋아요 1'}));
+  await waitFor(() => expect(screen.getAllByText('잠시 이용할 수 없습니다.')).toHaveLength(2));
+  expect(await screen.findByRole('button', {name: '구독'})).toBeInTheDocument();
+  expect(screen.getByText('구독자 0명')).toBeInTheDocument();
+  expect(screen.getByRole('button', {name: '좋아요 1', pressed: false})).toBeInTheDocument();
+});
+
+test('빠르게 여러 번 눌러도 앞 요청의 실패가 뒤 변경을 지우지 않는다', async () => {
+  signInAs('jisu@example.com');
+  const user = open('OST와 해석');
+  await screen.findByRole('button', {name: '좋아요 1'});
+  let releaseDislike = () => {};
+  const dislikeHeld = new Promise<void>(resolve => (releaseDislike = resolve));
+  server.use(
+    http.get('/api/playlists/:playlistId', () => HttpResponse.json({message: '재조회 실패'}, {status: 400})),
+    http.put('/api/playlists/:playlistId/reaction', async ({request}) => {
+      const {kind} = (await request.json()) as {kind: string};
+      if (kind === 'LIKE') return HttpResponse.json({message: '좋아요 실패'}, {status: 400});
+      await dislikeHeld;
+      return HttpResponse.json({kind});
+    }),
+  );
+
+  await user.click(screen.getByRole('button', {name: '좋아요 1'}));
+  await user.click(await screen.findByRole('button', {name: '싫어요 1'}));
+  await user.click(screen.getByRole('button', {name: '구독'}));
+  // 앞의 좋아요가 실패한 뒤에도 아직 보내는 중인 싫어요와 구독은 그대로다
+  expect(await screen.findByText('좋아요 실패')).toBeInTheDocument();
+  const expectLatest = () => {
+    expect(screen.getByRole('button', {name: '좋아요 1', pressed: false})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: '싫어요 2', pressed: true})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: '구독 중'})).toBeInTheDocument();
+  };
+  expectLatest();
+
+  // 재조회가 실패해도 성공한 변경은 남는다
+  releaseDislike();
+  expect(await screen.findByText('구독되었습니다.')).toBeInTheDocument();
+  expectLatest();
+});
+
+test('댓글 수정을 저장하는 동안에는 취소할 수 없다', async () => {
+  server.use(http.patch('/api/playlists/:playlistId/comments/:commentId', () => delay('infinite')));
+  signInAs('jisu@example.com');
+  const user = open('등대 예고편 모음');
+  await user.click(await screen.findByRole('button', {name: '내 댓글 수정'}));
+  await user.click(screen.getByRole('button', {name: '저장'}));
+  expect(screen.getByRole('button', {name: '취소'})).toBeDisabled();
+});
+
 test('댓글을 쓰면 최신순 첫 페이지로 돌아가 맨 위에 보인다', async () => {
   signInAs('jisu@example.com');
   const user = open('등대 예고편 모음');
