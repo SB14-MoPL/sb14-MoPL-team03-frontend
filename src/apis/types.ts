@@ -16,6 +16,7 @@ export type ReviewDto = Schemas['ReviewDto'];
 export type ReviewCreateRequest = Schemas['ReviewCreateRequest'];
 export type ReviewUpdateRequest = Schemas['ReviewUpdateRequest'];
 export type CursorResponseReviewDto = Schemas['CursorResponseReviewDto'];
+export type PlaylistCardDto = Schemas['PlaylistCard'];
 
 export type FindContentsQuery = paths['/api/contents']['get']['parameters']['query'];
 export type FindReviewsQuery = paths['/api/reviews']['get']['parameters']['query'];
