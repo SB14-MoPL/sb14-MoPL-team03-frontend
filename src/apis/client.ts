@@ -85,6 +85,16 @@ export function getErrorMessage(error: unknown) {
   return '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 }
 
+export function getErrorStatus(error: unknown) {
+  return isAxiosError(error) ? error.response?.status : undefined;
+}
+
+/** 429 응답의 Retry-After에 적힌 남은 시간(초). 429가 아니거나 값이 없으면 0이다. */
+export function getRetryAfterSeconds(error: unknown) {
+  if (!isAxiosError(error) || error.response?.status !== 429) return 0;
+  return Number(error.response.headers['retry-after']) || 0;
+}
+
 /** 입력 검증 오류의 필드별 문구. 예: {email: '...'} */
 export function getErrorDetails(error: unknown): Record<string, string> {
   return (isAxiosError<ErrorResponse>(error) && error.response?.data?.details) || {};

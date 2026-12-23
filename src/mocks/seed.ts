@@ -13,6 +13,12 @@ export interface MockContent {
   watcherCount: number;
   createdAt: string;
 }
+export interface MockPasswordReset {
+  email: string;
+  password: string;
+  /** 임시 비밀번호가 만료되고 다시 요청할 수 있는 시각(ms) */
+  endsAt: number;
+}
 export interface MockReview {
   id: string;
   contentId: string;
@@ -134,5 +140,11 @@ export function createSeed() {
     createdAt: hoursAgo(i + 1),
     updatedAt: hoursAgo(i + 1),
   }));
-  return {users, contents, reviews, session: null as {userId: string; accessToken: string} | null};
+  return {
+    users,
+    contents,
+    reviews,
+    passwordResets: [] as MockPasswordReset[],
+    session: null as {userId: string; accessToken: string} | null,
+  };
 }
