@@ -1,10 +1,12 @@
-import {useEffect, useRef, useState} from 'react';
-import {useLocation, useNavigate, useParams} from 'react-router';
-import {type RoomLocationState, useEnterRoom} from '@/apis/rooms';
+import {isAxiosError} from 'axios';
+import {useEffect, useEffectEvent, useRef, useState} from 'react';
+import {useNavigate, useParams} from 'react-router';
+import {useEnterRoom} from '@/apis/rooms';
 import EnterErrorDialog from '@/components/EnterErrorDialog';
 import Button from '@/components/ui/Button';
+import {useAuthStore} from '@/stores/authStore';
 import {useRealtimeStore} from '@/stores/realtimeStore';
-import {setMembership, useMembership} from '@/stores/roomStore';
+import {setHostedRoom, setMembership, useMembership, useRoomStore} from '@/stores/roomStore';
 import Room from './Room';
 
 export default function RoomPage() {
@@ -23,6 +25,7 @@ function RoomEntrance({roomId}: {roomId: string}) {
   const leaveTo = (move: () => void) => {
     setIsLeaving(true);
     setMembership(null);
+    setHostedRoom(null); // 나왔거나 끝난 방이다. 뒤로 가도 자동으로 돌아가지 않는다.
     move();
   };
   return <Room key={membership.membershipId} membership={membership} onLeave={leaveTo} />;
@@ -34,25 +37,39 @@ function RoomEntrance({roomId}: {roomId: string}) {
  */
 function RoomLobby({roomId}: {roomId: string}) {
   const navigate = useNavigate();
-  const isHost = (useLocation().state as RoomLocationState | null)?.isHost === true;
+  const userId = useAuthStore(state => state.user?.id);
+  const isHost = useRoomStore(({hostedRoom}) => hostedRoom?.roomId === roomId && hostedRoom.userId === userId);
   const connectionId = useRealtimeStore(state => state.connectionId);
   const {mutate: enterRoom, isPending, error, reset} = useEnterRoom();
   /** 자동으로 돌아가기를 시도한 연결. 연결마다 한 번만 시도한다. */
   const triedRef = useRef<string>(null);
+  /** 입장하지 못한 연결. 다시 연결되면 또 시도한다. */
+  const [failedConnectionId, setFailedConnectionId] = useState<string | null>(null);
+  const isReturning = isHost && (!connectionId || connectionId !== failedConnectionId);
+
+  const enter = () =>
+    enterRoom(roomId, {
+      onError: enterError => {
+        setFailedConnectionId(connectionId);
+        const status = isAxiosError(enterError) ? enterError.response?.status : undefined;
+        if (status === 404 || status === 410) setHostedRoom(null); // 끝난 방이다.
+      },
+    });
+  const returnToRoom = useEffectEvent(enter);
 
   useEffect(() => {
     if (!isHost || !connectionId || triedRef.current === connectionId) return;
     triedRef.current = connectionId;
-    enterRoom(roomId);
-  }, [isHost, connectionId, enterRoom, roomId]);
+    returnToRoom();
+  }, [isHost, connectionId]);
 
   return (
     <div className='flex min-h-full flex-col items-center justify-center gap-5 px-5 py-20 text-center'>
       <h1 className='text-header1-sb leading-snug text-gray-50'>
-        {isHost ? '시청룸으로 돌아가는 중입니다' : '시청룸에 들어가 있지 않습니다'}
+        {isReturning ? '시청룸으로 돌아가는 중입니다' : '시청룸에 들어가 있지 않습니다'}
       </h1>
       <p className='text-body2-m-140 text-gray-400'>
-        {isHost
+        {isReturning
           ? '연결이 끊긴 뒤 30초 안에 돌아오면 멈춘 위치부터 이어서 진행합니다. 30초가 지나면 방이 종료됩니다.'
           : '새로고침하거나 연결이 끊기면 시청룸에서 퇴장됩니다. 이어서 보려면 다시 입장해 주세요.'}
       </p>
@@ -60,7 +77,7 @@ function RoomLobby({roomId}: {roomId: string}) {
         <Button variant='secondary' onClick={() => navigate('/contents')}>
           작품 목록으로
         </Button>
-        <Button disabled={isPending || !connectionId} onClick={() => enterRoom(roomId)}>
+        <Button disabled={isPending || !connectionId} onClick={enter}>
           입장
         </Button>
       </div>

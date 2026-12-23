@@ -4,7 +4,7 @@ import {useLocation, useNavigate} from 'react-router';
 import {toast} from 'sonner';
 import {useAuthStore} from '@/stores/authStore';
 import {useRealtimeStore} from '@/stores/realtimeStore';
-import {type Membership, setMembership} from '@/stores/roomStore';
+import {type Membership, setHostedRoom, setMembership} from '@/stores/roomStore';
 import {client} from './client';
 import {cursorPaging} from './cursor';
 import type {
@@ -89,11 +89,6 @@ export function useRoomState(membership: Membership) {
   });
 }
 
-/** 시청룸 주소와 함께 브라우저 기록에 남기는 값. 새로고침해도 남는다. */
-export interface RoomLocationState {
-  isHost?: boolean;
-}
-
 /** 만들기와 입장이 함께 쓴다. 성공하면 방 화면으로 간다. */
 function useAdmission<T>(request: (variables: T, connectionId: string) => Promise<Admission>) {
   const queryClient = useQueryClient();
@@ -115,11 +110,11 @@ function useAdmission<T>(request: (variables: T, connectionId: string) => Promis
       queryClient.setQueryData(roomStateKey(membership), toSnapshot(snapshot));
       setMembership(membership);
       if (resumed) toast('다시 연결됐습니다. 끊긴 위치부터 이어서 진행합니다.');
-      // 방장이면 표시를 남겨, 새로고침하거나 연결이 끊겼을 때 자동으로 돌아오게 한다.
-      const isHost = snapshot.room.host.userId === useAuthStore.getState().user?.id;
+      const {userId} = snapshot.room.host;
+      setHostedRoom(userId === useAuthStore.getState().user?.id ? {roomId, userId} : null);
       // 같은 방에 다시 들어온 것이면 방문 기록을 늘리지 않는다.
       const path = `/rooms/${roomId}`;
-      navigate(path, {replace: pathname === path, state: {isHost} satisfies RoomLocationState});
+      navigate(path, {replace: pathname === path});
     },
     onSettled: () => void invalidateWatching(queryClient),
   });
