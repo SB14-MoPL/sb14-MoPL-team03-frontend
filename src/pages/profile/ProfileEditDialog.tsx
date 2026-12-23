@@ -9,7 +9,7 @@ import Dialog from '@/components/ui/Dialog';
 import TextField from '@/components/ui/TextField';
 
 export default function ProfileEditDialog({profile, onClose}: {profile: UserProfileDto; onClose: () => void}) {
-  const {mutate: updateProfile, isPending, error} = useUpdateProfile();
+  const {mutate: updateProfile, isPending, error, reset} = useUpdateProfile();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(profile.name);
   const [picked, setPicked] = useState<{file: File; previewUrl: string}>();
@@ -28,7 +28,10 @@ export default function ProfileEditDialog({profile, onClose}: {profile: UserProf
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const nextName = name.trim();
-    if (nextName.length < 2) return setInputError('이름은 최소 2자 이상이어야 합니다');
+    if (nextName.length < 2) {
+      reset(); // 앞서 저장하다 받은 서버 오류를 지운다
+      return setInputError('이름은 최소 2자 이상이어야 합니다');
+    }
     setInputError('');
     const isRenamed = nextName !== profile.name;
     if (!isRenamed && !picked) return onClose();
@@ -43,8 +46,13 @@ export default function ProfileEditDialog({profile, onClose}: {profile: UserProf
     );
   };
 
+  // 저장 중에 닫으면 결과를 알 수 없으므로 끝날 때까지 열어 둔다.
+  const handleClose = () => {
+    if (!isPending) onClose();
+  };
+
   return (
-    <Dialog title='프로필 수정' onClose={onClose}>
+    <Dialog title='프로필 수정' onClose={handleClose}>
       <form onSubmit={handleSubmit} noValidate className='flex flex-col gap-5'>
         <div className='flex items-center gap-3'>
           <Avatar imageUrl={previewUrl ?? profile.profileImageUrl} className='size-[110px]' />
@@ -76,7 +84,7 @@ export default function ProfileEditDialog({profile, onClose}: {profile: UserProf
           </p>
         )}
         <div className='flex justify-end gap-2'>
-          <Button variant='secondary' onClick={onClose}>
+          <Button variant='secondary' onClick={handleClose} disabled={isPending}>
             취소
           </Button>
           <Button type='submit' disabled={isPending}>

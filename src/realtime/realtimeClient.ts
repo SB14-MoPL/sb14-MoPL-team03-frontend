@@ -26,21 +26,44 @@ let stream: {close: () => void} | null = null;
 let isStreamOpen = false;
 let lastEventId = '';
 let seenEventIds = new Set<string>();
-/** 거절당해 재발급을 요청한 시각. 새 토큰도 거절될 때 재발급을 쉬지 않고 되풀이하지 않게 한다. */
+/** 거절당해 재발급에 성공한 시각. 새 토큰도 거절될 때 재발급을 쉬지 않고 되풀이하지 않게 한다. */
 let renewedAt = {socket: -Infinity, stream: -Infinity};
 
 const {setState: setStatus} = useRealtimeStore;
 
-function notify(listeners: Iterable<Listener>, body: string) {
-  const value: unknown = JSON.parse(body);
-  for (const listener of [...listeners]) listener.onMessage(value);
+/** 듣는 쪽에서 오류가 나도 다른 곳에는 전달하고 연결을 유지한다. */
+function callEach(listeners: Iterable<Listener>, call: (listener: Listener) => void) {
+  for (const listener of [...listeners]) {
+    try {
+      call(listener);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+}
+
+const notifyReady = (listeners: Iterable<Listener>) => callEach(listeners, listener => listener.onReady?.());
+
+function notify(listeners: Set<Listener> | undefined, body: string) {
+  if (!listeners?.size) return;
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    console.error('JSON이 아닌 실시간 메시지를 건너뜁니다.');
+    return;
+  }
+  callEach(listeners, listener => listener.onMessage(value));
 }
 
 function subscribeTopic(destination: string) {
   const topic = topics.get(destination);
-  if (!topic || !socket) return;
-  topic.stop = socket.subscribe(destination, body => notify(topic.listeners, body));
-  for (const listener of [...topic.listeners]) listener.onReady?.();
+  if (topic && socket) topic.stop = socket.subscribe(destination, body => notify(topic.listeners, body));
+}
+
+/** 끊긴 소켓의 구독을 지운다. 다시 연결되면 새로 구독한다. */
+function clearSubscriptions() {
+  for (const topic of topics.values()) topic.stop = undefined;
 }
 
 function handleEvent({id, event, data}: StreamEvent) {
@@ -50,32 +73,40 @@ function handleEvent({id, event, data}: StreamEvent) {
     if (seenEventIds.size > MAX_SEEN_EVENTS) seenEventIds.delete(seenEventIds.values().next().value!);
     lastEventId = id;
   }
-  notify(eventListeners.get(event) ?? [], data);
+  notify(eventListeners.get(event), data);
 }
 
 const getAccessToken = () => useAuthStore.getState().accessToken ?? '';
 
 /** 재발급에 성공하면 토큰이 바뀌고, startRealtime이 그것을 보고 바로 다시 연결한다. */
-function handleReject(kind: keyof typeof renewedAt, sentToken: string) {
+async function handleReject(kind: keyof typeof renewedAt, sentToken: string) {
   // 그사이 토큰이 바뀌었으면 다음에 다시 연결할 때 새 토큰을 쓴다.
   if (sentToken !== getAccessToken() || performance.now() - renewedAt[kind] < RENEW_INTERVAL) return;
-  renewedAt[kind] = performance.now();
-  void renewRejectedToken(sentToken, useAuthStore.getState().sessionId);
+  // 재발급이 일시적으로 실패하면 시각을 남기지 않는다. 다음에 다시 연결할 때 다시 시도한다.
+  const isRenewed = await renewRejectedToken(sentToken, useAuthStore.getState().sessionId);
+  if (isRenewed) renewedAt[kind] = performance.now();
 }
 
 function openSocket(status: 'connecting' | 'reconnecting') {
   socket?.close();
+  clearSubscriptions();
   setStatus({status, connectionId: null});
   socket = openStompSocket({
     url: `${window.location.origin.replace(/^http/, 'ws')}/ws`,
     getAccessToken,
     onConnect: () => {
+      // 먼저 모두 구독한 뒤 연결됐다고 알린다. 알림을 받고 듣기 시작한 곳은 subscribe가 따로 준비를 알린다.
+      const listeners = [...topics.values()].flatMap(topic => [...topic.listeners]);
+      for (const destination of topics.keys()) subscribeTopic(destination);
       setStatus({status: 'connected'});
-      for (const destination of [...topics.keys()]) subscribeTopic(destination);
+      notifyReady(listeners);
       publish('/pub/connections/identify', {});
     },
-    onDisconnect: () => setStatus({status: 'reconnecting', connectionId: null}),
-    onReject: sentToken => handleReject('socket', sentToken),
+    onDisconnect: () => {
+      clearSubscriptions();
+      setStatus({status: 'reconnecting', connectionId: null});
+    },
+    onReject: sentToken => void handleReject('socket', sentToken),
   });
 }
 
@@ -87,15 +118,13 @@ function openStream() {
     getLastEventId: () => lastEventId,
     onOpen: () => {
       isStreamOpen = true;
-      for (const listeners of [...eventListeners.values()]) {
-        for (const listener of [...listeners]) listener.onReady?.();
-      }
+      notifyReady([...eventListeners.values()].flatMap(listeners => [...listeners]));
     },
     onClose: () => {
       isStreamOpen = false;
     },
     onEvent: handleEvent,
-    onReject: sentToken => handleReject('stream', sentToken),
+    onReject: sentToken => void handleReject('stream', sentToken),
   });
 }
 
@@ -112,7 +141,7 @@ function disconnect() {
   socket = null;
   stream = null;
   isStreamOpen = false;
-  for (const topic of topics.values()) topic.stop = undefined;
+  clearSubscriptions();
   setStatus({status: 'disconnected', connectionId: null});
   lastEventId = '';
   seenEventIds = new Set();
@@ -152,8 +181,8 @@ export function subscribe(destination: string, listener: Listener) {
   topics.set(destination, topic);
   topic.listeners.add(listener);
   if (useRealtimeStore.getState().status === 'connected') {
-    if (topic.stop) listener.onReady?.();
-    else subscribeTopic(destination);
+    if (!topic.stop) subscribeTopic(destination);
+    notifyReady([listener]);
   }
 
   return () => {
@@ -174,7 +203,7 @@ export function listenServerEvent(event: string, listener: Listener) {
   const listeners = eventListeners.get(event) ?? new Set<Listener>();
   eventListeners.set(event, listeners);
   listeners.add(listener);
-  if (isStreamOpen) listener.onReady?.();
+  if (isStreamOpen) notifyReady([listener]);
   return () => {
     listeners.delete(listener);
   };

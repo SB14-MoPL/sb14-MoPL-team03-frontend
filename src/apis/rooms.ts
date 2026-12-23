@@ -1,6 +1,7 @@
 import {type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {isAxiosError} from 'axios';
-import {useNavigate} from 'react-router';
+import {useLocation, useNavigate} from 'react-router';
+import {useAuthStore} from '@/stores/authStore';
 import {useRealtimeStore} from '@/stores/realtimeStore';
 import {type Membership, setMembership} from '@/stores/roomStore';
 import {client} from './client';
@@ -79,18 +80,25 @@ export function useRoomState(membership: Membership) {
 function useAdmission<T>(request: (variables: T, connectionId: string) => Promise<Admission>) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const {pathname} = useLocation();
   return useMutation({
     mutationFn: async (variables: T) => {
       const {connectionId} = useRealtimeStore.getState();
       if (!connectionId) throw new Error('실시간 연결이 없습니다.');
-      return {connectionId, admission: await request(variables, connectionId)};
+      const {sessionId} = useAuthStore.getState();
+      return {connectionId, sessionId, admission: await request(variables, connectionId)};
     },
-    onSuccess: ({connectionId, admission: {membershipId, snapshot}}) => {
+    onSuccess: ({connectionId, sessionId, admission: {membershipId, snapshot}}) => {
+      // 기다리는 사이 다시 연결되거나 로그인이 바뀌었으면 이미 끝난 참여다. 새 연결의 참여를 덮지 않게 버린다.
+      if (connectionId !== useRealtimeStore.getState().connectionId) return;
+      if (sessionId !== useAuthStore.getState().sessionId) return;
       const roomId = snapshot.room.id;
       const membership = {roomId, membershipId, connectionId};
       queryClient.setQueryData(roomStateKey(membership), toSnapshot(snapshot));
       setMembership(membership);
-      navigate(`/rooms/${roomId}`);
+      // 같은 방에 다시 들어온 것이면 방문 기록을 늘리지 않는다.
+      const path = `/rooms/${roomId}`;
+      navigate(path, {replace: pathname === path});
     },
     onSettled: () => void invalidateWatching(queryClient),
   });
@@ -165,6 +173,15 @@ export const useRemoveQueueItem = (membership: Membership) =>
     client.delete(`/api/rooms/${membership.roomId}/queue/items/${itemId}`, {headers, params: {expectedVersion}}),
   );
 
+/**
+ * 방이 이미 끝났거나(404, 410) 참여가 이미 해제된(퇴장의 409, 오래된 참여 ID) 응답인지.
+ * CSRF 실패인 403 등은 서버에 참여가 남아 있을 수 있어 나간 것으로 보지 않는다.
+ */
+function hasAlreadyLeft(error: unknown, isHost: boolean) {
+  const status = isAxiosError(error) ? error.response?.status : undefined;
+  return status === 404 || status === 410 || (status === 409 && !isHost);
+}
+
 /** 방장이면 방을 끝내고, 참여자면 방에서 나간다. */
 export function useLeaveRoom() {
   const queryClient = useQueryClient();
@@ -175,8 +192,7 @@ export function useLeaveRoom() {
       try {
         await (isHost ? client.post(`${url}/close`, null, {headers}) : client.delete(`${url}/members/me`, {headers}));
       } catch (error) {
-        // 4xx는 이미 끝났거나 나온 방이라는 뜻이므로 나간 것으로 본다.
-        if (!isAxiosError(error) || !error.response || error.response.status >= 500) throw error;
+        if (!hasAlreadyLeft(error, isHost)) throw error;
       }
     },
     onSuccess: () => void invalidateWatching(queryClient),
