@@ -1,18 +1,16 @@
-import clsx from 'clsx';
 import {useState} from 'react';
 import {useContents} from '@/apis/contents';
 import type {ContentType} from '@/apis/types';
-import {CONTENT_TYPE_LABELS} from '@/components/contentType';
+import ContentTypeFilter from '@/components/ContentTypeFilter';
 import InfiniteScroll from '@/components/ui/InfiniteScroll';
 import SearchInput from '@/components/ui/SearchInput';
+import SortSelect from '@/components/ui/SortSelect';
 import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
 import ContentCard from './ContentCard';
 
-const TYPE_FILTERS: {value: ContentType | undefined; label: string}[] = [
-  {value: undefined, label: '전체'},
-  {value: 'movie', label: CONTENT_TYPE_LABELS.movie},
-  {value: 'tvSeries', label: CONTENT_TYPE_LABELS.tvSeries},
-  {value: 'sport', label: CONTENT_TYPE_LABELS.sport},
+const SORTS: {value: 'createdAt' | 'rate'; label: string}[] = [
+  {value: 'createdAt', label: '최신순'},
+  {value: 'rate', label: '평점순'},
 ];
 
 export default function ContentsPage() {
@@ -31,33 +29,10 @@ export default function ContentsPage() {
     <div className='flex h-full flex-col gap-6 px-5 pt-6 md:px-10 md:pt-10 xl:px-[70px]'>
       <h1 className='text-header1-b'>콘텐츠 같이 보기</h1>
       <div className='flex flex-wrap items-center justify-between gap-4'>
-        <div role='group' aria-label='작품 유형' className='flex items-center gap-2'>
-          {TYPE_FILTERS.map(({value, label}) => (
-            <button
-              key={label}
-              type='button'
-              aria-pressed={type === value}
-              onClick={() => setType(value)}
-              className={clsx(
-                'h-[30px] rounded-full px-3 text-body3-b transition-colors',
-                type === value ? 'bg-gray-100 text-gray-950' : 'text-gray-400 hover:text-gray-300',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ContentTypeFilter value={type} onChange={setType} />
         <div className='flex items-center gap-2.5 max-md:w-full'>
           <SearchInput label='검색어를 입력하세요' onSearch={setKeyword} />
-          <select
-            aria-label='정렬'
-            value={sortBy}
-            onChange={event => setSortBy(event.target.value as typeof sortBy)}
-            className='h-11 rounded-md border border-gray-700 bg-gray-800 px-2.5 text-body3-m text-gray-300'
-          >
-            <option value='createdAt'>최신순</option>
-            <option value='rate'>평점순</option>
-          </select>
+          <SortSelect value={sortBy} options={SORTS} onChange={setSortBy} />
         </div>
       </div>
 
