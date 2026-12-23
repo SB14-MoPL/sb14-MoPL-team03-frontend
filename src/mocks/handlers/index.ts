@@ -1,6 +1,7 @@
 import {delay, http} from 'msw';
 import {fail, forbidden} from '../respond';
 import {authHandlers} from './auth';
+import {commentHandlers} from './comments';
 import {contentHandlers} from './contents';
 import {playlistHandlers} from './playlists';
 import {reviewHandlers} from './reviews';
@@ -19,6 +20,7 @@ export const handlers = [
   ...contentHandlers,
   ...reviewHandlers,
   ...playlistHandlers,
+  ...commentHandlers,
 
   // 위에 없는 API가 백엔드로 새지 않게 막는다. 항상 마지막에 둔다.
   http.all('/api/*', ({request}) =>

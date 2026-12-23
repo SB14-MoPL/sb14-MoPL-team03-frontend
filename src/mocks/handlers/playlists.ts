@@ -8,6 +8,7 @@ import type {
   PlaylistDto,
   PlaylistItemDto,
   PlaylistUpdateRequest,
+  ReactionKind,
   VideoDto,
 } from '@/apis/types';
 import {toContentDto, toPlaylistCardDto} from '../convert';
@@ -164,6 +165,7 @@ export const playlistHandlers = [
     const {playlist, error} = findEditable(request, params.playlistId);
     if (!playlist) return error;
     db.playlists = db.playlists.filter(({id}) => id !== playlist.id);
+    db.comments = db.comments.filter(({playlistId}) => playlistId !== playlist.id);
     saveDb();
     return new HttpResponse(null, {status: 204});
   }),
@@ -197,6 +199,51 @@ export const playlistHandlers = [
     if (playlist.items.length === 1) return fail(409, 'MoplException', '마지막 영상은 뺄 수 없습니다.');
     playlist.items = playlist.items.filter(({id}) => id !== params.itemId);
     playlist.updatedAt = new Date().toISOString();
+    saveDb();
+    return new HttpResponse(null, {status: 204});
+  }),
+
+  http.put('/api/playlists/:playlistId/reaction', async ({request, params}) => {
+    const requester = findRequester(request);
+    if (!requester) return unauthorized();
+    const playlist = db.playlists.find(({id}) => id === params.playlistId);
+    if (!playlist) return notFound();
+    const {kind} = (await request.json()) as {kind: ReactionKind};
+    playlist.reactions[requester.id] = kind;
+    saveDb();
+    return HttpResponse.json({kind});
+  }),
+
+  http.delete('/api/playlists/:playlistId/reaction', ({request, params}) => {
+    const requester = findRequester(request);
+    if (!requester) return unauthorized();
+    const playlist = db.playlists.find(({id}) => id === params.playlistId);
+    if (!playlist) return notFound();
+    delete playlist.reactions[requester.id];
+    saveDb();
+    return new HttpResponse(null, {status: 204});
+  }),
+
+  http.post('/api/playlists/:playlistId/subscription', ({request, params}) => {
+    const requester = findRequester(request);
+    if (!requester) return unauthorized();
+    const playlist = db.playlists.find(({id}) => id === params.playlistId);
+    if (!playlist) return notFound();
+    if (playlist.ownerId === requester.id) return fail(409, 'MoplException', '자기 플레이리스트는 구독할 수 없습니다.');
+    if (playlist.subscriberIds.includes(requester.id)) {
+      return fail(409, 'MoplException', '이미 구독한 플레이리스트입니다.');
+    }
+    playlist.subscriberIds.push(requester.id);
+    saveDb();
+    return new HttpResponse(null, {status: 204});
+  }),
+
+  http.delete('/api/playlists/:playlistId/subscription', ({request, params}) => {
+    const requester = findRequester(request);
+    if (!requester) return unauthorized();
+    const playlist = db.playlists.find(({id}) => id === params.playlistId);
+    if (!playlist) return notFound();
+    playlist.subscriberIds = playlist.subscriberIds.filter(id => id !== requester.id);
     saveDb();
     return new HttpResponse(null, {status: 204});
   }),

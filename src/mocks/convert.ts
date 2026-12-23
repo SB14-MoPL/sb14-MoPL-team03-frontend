@@ -1,6 +1,6 @@
-import type {ContentDto, PlaylistCardDto, ReviewDto, UserDto} from '@/apis/types';
+import type {CommentDto, ContentDto, PlaylistCardDto, ReviewDto, UserDto} from '@/apis/types';
 import {db} from './db';
-import type {MockPlaylist} from './playlistSeed';
+import type {MockComment, MockPlaylist} from './playlistSeed';
 import type {MockContent, MockReview, MockUser} from './seed';
 
 // Mock 데이터를 응답 DTO로 바꾼다.
@@ -14,6 +14,10 @@ function toUserSummary(userId: string) {
 
 export function toReviewDto({authorId, ...review}: MockReview): ReviewDto {
   return {...review, author: toUserSummary(authorId)};
+}
+
+export function toCommentDto({authorId, ...comment}: MockComment): CommentDto {
+  return {...comment, author: toUserSummary(authorId)};
 }
 
 /** 구독과 반응은 요청한 회원에 따라 다르다. */

@@ -24,6 +24,9 @@ export type PlaylistCreateRequest = Schemas['PlaylistCreateRequest'];
 export type PlaylistUpdateRequest = Schemas['PlaylistUpdateRequest'];
 export type PlaylistItemDto = Schemas['Item'];
 export type CursorResponseItem = Schemas['CursorResponseItem'];
+export type ReactionKind = Schemas['Reaction']['kind'];
+export type CommentDto = Schemas['Comment'];
+export type CursorResponseComment = Schemas['CursorResponseComment'];
 export type CursorResponsePlaylistCard = Schemas['CursorResponsePlaylistCard'];
 export type CursorResponseGroup = Schemas['CursorResponseGroup'];
 
@@ -31,4 +34,5 @@ export type FindContentsQuery = paths['/api/contents']['get']['parameters']['que
 export type FindReviewsQuery = paths['/api/reviews']['get']['parameters']['query'];
 export type FindPlaylistsQuery = paths['/api/playlists']['get']['parameters']['query'];
 export type FindPlaylistItemsQuery = paths['/api/playlists/{playlistId}/items']['get']['parameters']['query'];
+export type FindCommentsQuery = paths['/api/playlists/{playlistId}/comments']['get']['parameters']['query'];
 export type FindContentPlaylistsQuery = paths['/api/contents/{contentId}/playlists']['get']['parameters']['query'];

@@ -1,5 +1,5 @@
 import type {ContentType, UserDto} from '@/apis/types';
-import {createPlaylists} from './playlistSeed';
+import {createComments, createPlaylists} from './playlistSeed';
 
 // Mock 데이터의 처음 값. 와이어프레임의 예시와 같은 작품과 회원을 쓴다.
 
@@ -137,5 +137,6 @@ export function createSeed() {
     updatedAt: hoursAgo(i + 1),
   }));
   const playlists = createPlaylists(users, contents);
-  return {users, contents, reviews, playlists, session: null as {userId: string; accessToken: string} | null};
+  const comments = createComments(users, playlists);
+  return {users, contents, reviews, playlists, comments, session: null as {userId: string; accessToken: string} | null};
 }

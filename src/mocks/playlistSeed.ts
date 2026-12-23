@@ -16,6 +16,15 @@ export interface MockPlaylist {
   subscriberIds: string[];
 }
 
+export interface MockComment {
+  id: string;
+  playlistId: string;
+  authorId: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** 외부 이미지 없이 쓰는 영상 미리보기. 와이어프레임처럼 재생 모양만 그린다. */
 const THUMBNAIL_URL = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#26262d"/><path d="M142 62v56l44-28z" fill="#828291"/></svg>',
@@ -132,4 +141,36 @@ export function createPlaylists(users: MockUser[], contents: MockContent[]): Moc
       subscriberIds: subscribers.map(userId),
     }),
   );
+}
+
+// 첫 플레이리스트의 댓글. 오래된 것부터 적는다.
+const COMMENTS = [
+  '첫 영상부터 차례로 보기 좋네요.',
+  '감독 인터뷰를 먼저 봐도 괜찮았어요.',
+  '촬영 현장 영상은 처음 봤습니다.',
+  '음악 이야기도 있으면 좋겠어요.',
+  '등대가 실제 세트라니 놀랐습니다.',
+  '친구에게 공유했어요.',
+  '본편 보기 전에 보길 잘했습니다.',
+  '삭제 장면이 특히 좋았어요.',
+  '관객 인터뷰에 공감했습니다.',
+  '순서대로 보니 이해가 잘 됩니다.',
+  '주연 배우 대담이 길지만 재미있어요.',
+  '다음 영상도 기다릴게요.',
+];
+
+export function createComments(users: MockUser[], playlists: MockPlaylist[]): MockComment[] {
+  return COMMENTS.map((text, i) => {
+    const createdAt = hoursAgo((COMMENTS.length - i) * 5);
+    // 마지막 두 댓글은 민지와 지수가 썼다.
+    const author = i === COMMENTS.length - 1 ? 0 : i === COMMENTS.length - 2 ? 1 : (i % 8) + 2;
+    return {
+      id: seedId(6, i + 1),
+      playlistId: playlists[0]!.id,
+      authorId: users[author]!.id,
+      text,
+      createdAt,
+      updatedAt: createdAt,
+    };
+  });
 }
