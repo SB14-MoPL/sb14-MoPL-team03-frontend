@@ -3,13 +3,14 @@ import clsx from 'clsx';
 import {useEffect, useState} from 'react';
 import {Link} from 'react-router';
 import {toast} from 'sonner';
-import bellIcon from '@/assets/icons/bell.svg';
 import logoIcon from '@/assets/icons/logo.svg';
 import menuIcon from '@/assets/icons/menu.svg';
 import plusIcon from '@/assets/icons/plus.svg';
+import {useConversationUpdates} from '@/apis/conversations';
 import ContentFormDialog from '@/components/ContentFormDialog';
 import {useAuthStore} from '@/stores/authStore';
 import NavMenu from './NavMenu';
+import NotificationPanel from './NotificationPanel';
 import PageOutlet from './PageOutlet';
 import ProfileMenu from './ProfileMenu';
 
@@ -18,6 +19,7 @@ const showComingSoon = () => toast('준비 중인 기능입니다.');
 /** 로그인한 뒤 모든 화면이 함께 쓰는 헤더와 메뉴. 좁은 화면에서는 메뉴를 서랍으로 연다. */
 export default function AppLayout() {
   const user = useAuthStore(state => state.user);
+  useConversationUpdates();
   const [isFolded, setIsFolded] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isContentFormOpen, setIsContentFormOpen] = useState(false);
@@ -63,9 +65,7 @@ export default function AppLayout() {
               <span className='max-md:sr-only'>콘텐츠 등록</span>
             </button>
           )}
-          <button type='button' aria-label='알림' onClick={showComingSoon}>
-            <img src={bellIcon} alt='' className='size-6' />
-          </button>
+          <NotificationPanel />
           <ProfileMenu user={user} />
         </div>
       </header>

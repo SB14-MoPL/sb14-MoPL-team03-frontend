@@ -14,9 +14,9 @@
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 준비 중 |
 | [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 준비 중 |
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 완료 |
-| [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
+| [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 완료 |
 | [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 완료 |
-| [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (알림, 공개 채팅 제외) |
+| [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (공개 채팅 제외) |
 
 `/`는 `/contents`로 보냅니다. 로그인하지 않고 회원 화면을 열면 `/sign-in`으로, 관리자가 아닌데 관리자 화면을 열면 `/contents`로 보냅니다.
 
@@ -91,7 +91,14 @@
 
 ## 메시지
 
-- API: `/api/conversations` 아래 전체. 메시지 전송은 WebSocket입니다.
+- 코드: `src/pages/conversations`
+- API: `/api/conversations` 아래 전체, `GET /api/users/{userId}`(첫 메시지를 쓸 때 상대 이름), WebSocket `/pub`·`/sub/conversations/{conversationId}/direct-messages`, `GET /api/sse`
+- 상태: 대화 목록과 대화 각각 불러오는 중, 목록, 오류. 대화 목록에는 결과 없음, 이어서 불러오기가 있습니다.
+- `/conversations?userId={userId}`로 들어오면 그 회원과의 대화를 엽니다. 대화가 없으면 첫 메시지를 쓰는 상태로 열고, 보낼 때 대화가 생깁니다. 프로필의 메시지 버튼이 이 주소를 씁니다.
+- 첫 메시지를 쓰는 중에 상대가 먼저 보내면 쓰던 글을 그대로 둔 채 그 대화를 엽니다.
+- 대화를 열어 둔 동안 받은 메시지는 바로 읽음으로 바꿉니다. 저장에 실패하면 두 번 더 시도하고, 그래도 실패하면 목록에 안 읽음 표시를 남깁니다. 닫힌 대화의 메시지는 SSE로 받아 대화 목록을 다시 불러옵니다.
+- WebSocket 전송에는 응답이 없습니다. 보낸 뒤에 본문이 같은 내 메시지가 돌아오면 입력칸을 비우고, 5초 안에 오지 않으면 오류를 알리고 글을 남깁니다.
+- 좁은 화면에서는 목록과 대화 중 하나만 보여줍니다.
 
 ## 사용자 관리
 
@@ -104,6 +111,8 @@
 ## 공통 헤더와 메뉴
 
 - 코드: `src/layouts`
-- API: `POST /api/auth/sign-out`
+- API: `POST /api/auth/sign-out`, `GET /api/notifications`, `POST /api/notifications/read-all`, `GET /api/sse`
+- 알림함 상태: 불러오는 중, 목록, 이어서 불러오는 중, 결과 없음, 오류
+- 알림함을 열면 목록을 다시 불러와 거기까지 읽음으로 바꿉니다. 여는 조회 중이나 연 뒤에 온 알림은 다시 열 때까지 안 읽음으로 남습니다. 읽음으로 바꾸지 못하면 알리고 다시 열 때 다시 시도합니다. 알림은 눌러도 이동하지 않습니다.
 - 좁은 화면에서는 왼쪽 메뉴를 서랍으로 엽니다. 와이어프레임에는 모바일 화면이 없어 따로 정한 모양입니다.
-- 남은 일: 알림함(`GET /api/notifications`, `POST /api/notifications/read-all`, `GET /api/sse`), 공개 채팅(`GET /api/public-chats`, `GET /api/rooms`, WebSocket)
+- 남은 일: 공개 채팅(`GET /api/public-chats`, `GET /api/rooms`, WebSocket)

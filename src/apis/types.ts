@@ -36,3 +36,18 @@ export type FindUsersQuery = paths['/api/users']['get']['parameters']['query'];
 export type FindContentsQuery = paths['/api/contents']['get']['parameters']['query'];
 export type FindUserPlaylistsQuery = paths['/api/users/{userId}/playlists']['get']['parameters']['query'];
 export type FindReviewsQuery = paths['/api/reviews']['get']['parameters']['query'];
+
+export type NotificationDto = Schemas['NotificationDto'];
+export type CursorResponseNotificationDto = Schemas['CursorResponseNotificationDto'];
+export type FindNotificationsQuery = paths['/api/notifications']['get']['parameters']['query'];
+export type NotificationReadRequest =
+  paths['/api/notifications/read-all']['post']['requestBody']['content']['application/json'];
+
+export type ConversationDto = Schemas['ConversationDto'];
+export type ConversationCreateRequest = Schemas['ConversationCreateRequest'];
+export type DirectMessageDto = Schemas['DirectMessageDto'];
+export type CursorResponseConversationDto = Schemas['CursorResponseConversationDto'];
+export type CursorResponseDirectMessageDto = Schemas['CursorResponseDirectMessageDto'];
+export type FindConversationsQuery = paths['/api/conversations']['get']['parameters']['query'];
+export type FindMessagesQuery =
+  paths['/api/conversations/{conversationId}/direct-messages']['get']['parameters']['query'];
