@@ -1,6 +1,8 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
-import {useEffect, useRef, useState} from 'react';
-import {useNotifications, useReadNotifications} from '@/apis/notifications';
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {getErrorMessage} from '@/apis/client';
+import {useNotifications} from '@/apis/notifications';
 import type {NotificationDto} from '@/apis/types';
 import bellIcon from '@/assets/icons/bell.svg';
 import InfiniteScroll from '@/components/ui/InfiniteScroll';
@@ -16,29 +18,18 @@ function formatTimeAgo(date: string) {
 
 /** 헤더의 종 모양 버튼과 오른쪽에 열리는 알림함 */
 export default function NotificationPanel() {
-  const query = useNotifications();
-  const {mutate: readAll} = useReadNotifications();
+  const {query, openInbox} = useNotifications();
   const [isOpen, setIsOpen] = useState(false);
-  /** 알림함을 열고 아직 읽음으로 바꾸지 않았는지 */
-  const needsRead = useRef(false);
-
-  const {data, isFetching, isSuccess, refetch} = query;
-  const firstPage = data?.pages[0];
-  const notifications = data?.pages.flatMap(page => page.data) ?? [];
+  const firstPage = query.data?.pages[0];
+  const notifications = query.data?.pages.flatMap(page => page.data) ?? [];
   const unreadCount = firstPage?.unreadCount ?? 0;
 
+  // 여는 때까지 온 알림만 읽음으로 바꾼다. 그 뒤에 온 알림은 다시 열 때까지 안 읽음으로 남는다.
+  const loadAndRead = () => openInbox(undefined, {onError: error => toast.error(getErrorMessage(error))});
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open);
-    needsRead.current = open;
-    if (open) void refetch();
+    if (open) loadAndRead();
   };
-
-  // 열 때 다시 불러온 목록까지만 읽음으로 바꾼다. 그 뒤에 온 알림은 다시 열 때까지 안 읽음으로 남는다.
-  useEffect(() => {
-    if (!needsRead.current || isFetching || !isSuccess || !firstPage) return;
-    needsRead.current = false;
-    if (firstPage.unreadCount > 0) readAll({readThrough: firstPage.readThrough});
-  }, [isFetching, isSuccess, firstPage, readAll]);
 
   return (
     <RadixDialog.Root open={isOpen} onOpenChange={handleOpenChange} modal={false}>
@@ -65,6 +56,7 @@ export default function NotificationPanel() {
             <RadixDialog.Close className='text-body3-m text-gray-300 hover:text-white'>닫기</RadixDialog.Close>
           </div>
           <p className='px-6 pb-3.5 text-body3-m text-gray-400'>읽은 알림은 하루 뒤에 지워집니다.</p>
+          {query.isRefetchError && <ErrorState error={query.error} onRetry={loadAndRead} />}
           {query.isPending ? (
             <Loading />
           ) : notifications.length > 0 ? (
@@ -75,10 +67,10 @@ export default function NotificationPanel() {
                 ))}
               </ul>
             </InfiniteScroll>
-          ) : query.isError ? (
-            <ErrorState error={query.error} onRetry={() => void refetch()} />
+          ) : query.isLoadingError ? (
+            <ErrorState error={query.error} onRetry={loadAndRead} />
           ) : (
-            <Empty>알림이 없습니다.</Empty>
+            !query.isError && <Empty>알림이 없습니다.</Empty>
           )}
         </RadixDialog.Content>
       </RadixDialog.Portal>
