@@ -39,7 +39,7 @@
 
 1. [docs/screens](./docs/screens/README.md)에서 라우트와 쓰는 API를 확인합니다.
 2. `src/apis`에 훅을, `src/mocks/handlers`에 Mock을 더합니다.
-3. `src/pages`에 화면을 만들고 `src/App.tsx`의 `ComingSoonPage`를 바꿉니다.
+3. `src/pages`에 화면을 만들고 `src/App.tsx`에 라우트를 더합니다.
 4. 핵심 동작을 테스트합니다. `src/test/renderApp.tsx`로 앱을 띄우고 화면에 보이는 것으로 확인합니다.
 5. `docs/screens`의 구현 여부를 고칩니다.
 
