@@ -59,19 +59,35 @@ export function useGroupPlaylists(group: PlaylistGroupDto, filter: PlaylistsFilt
   });
 }
 
+const CONTENT_KEY = ['playlists', 'content'];
+
 /** 작품 하나에 연결된 플레이리스트. 제목과 작성자로 찾는다. */
 export function useContentPlaylists(
   contentId: string,
   filter: Pick<FindContentPlaylistsQuery, 'keywordLike' | 'sortBy' | 'sortDirection'>,
 ) {
-  return useInfiniteQuery({
-    queryKey: ['playlists', 'content', contentId, filter],
+  const query = useInfiniteQuery({
+    queryKey: [...CONTENT_KEY, contentId, filter],
     queryFn: async ({pageParam, signal}) => {
       const params: FindContentPlaylistsQuery = {view: 'DETAIL', ...filter, ...pageParam, limit: 5};
       const path = `/api/contents/${contentId}/playlists`;
       return (await client.get<CursorResponsePlaylistCard>(path, {params, signal})).data;
     },
     ...cursorPaging,
+  });
+  useForgetPreviousFilters(CONTENT_KEY, filter);
+  return query;
+}
+
+/** 검색과 상관없이 작품에 연결된 플레이리스트의 전체 개수. 검색한 응답의 totalCount는 결과 수라서 따로 읽는다. */
+export function useContentPlaylistCount(contentId: string) {
+  return useQuery({
+    queryKey: ['playlists', 'content-count', contentId],
+    queryFn: async ({signal}) => {
+      const params: FindContentPlaylistsQuery = {view: 'DETAIL', limit: 1, sortDirection: 'DESCENDING'};
+      const path = `/api/contents/${contentId}/playlists`;
+      return (await client.get<CursorResponsePlaylistCard>(path, {params, signal})).data.totalCount;
+    },
   });
 }
 

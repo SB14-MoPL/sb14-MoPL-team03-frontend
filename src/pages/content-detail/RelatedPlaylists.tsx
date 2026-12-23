@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {useContentPlaylists} from '@/apis/playlists';
+import {useContentPlaylistCount, useContentPlaylists} from '@/apis/playlists';
 import type {ContentDto} from '@/apis/types';
 import PlaylistCard from '@/components/PlaylistCard';
 import Button from '@/components/ui/Button';
@@ -26,9 +26,9 @@ export default function RelatedPlaylists({content}: {content: ContentDto}) {
     sortDirection: 'DESCENDING',
   });
   const playlists = query.data?.pages.flatMap(page => page.data) ?? [];
-  const totalCount = query.data?.pages[0]?.totalCount;
+  const {data: totalCount} = useContentPlaylistCount(content.id);
   // 연결된 플레이리스트가 하나도 없으면 찾을 것도 없으므로 검색과 정렬을 감춘다.
-  const hasNone = !keyword && totalCount === 0;
+  const hasNone = !keyword && query.data?.pages[0]?.totalCount === 0;
 
   return (
     <>
