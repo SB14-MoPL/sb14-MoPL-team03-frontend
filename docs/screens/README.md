@@ -74,9 +74,11 @@
 - 코드: `src/pages/room`. 만들기와 입장 거절 안내는 `src/components`에 있습니다.
 - API: `GET /api/rooms/{roomId}`, `POST /api/rooms/{roomId}/members`, `DELETE /api/rooms/{roomId}/members/me`, `POST /api/rooms/{roomId}/close`, WebSocket `/sub/rooms/{roomId}/events`
 - 상태: 입장 전, 불러오는 중, 방 화면, 나가기·종료 확인, 오류
-- 이 창의 참여 정보는 `src/stores/roomStore.ts`에, 방 상태는 Query 캐시에 있습니다. 이벤트는 `roomEvents.ts`가 버전 순서대로 반영하고, 버전이 비면 방 상태를 다시 조회합니다.
+- 이 창의 참여 정보는 `src/stores/roomStore.ts`에, 방 상태는 Query 캐시에 있습니다. 이벤트는 `roomEvents.ts`가 버전 순서대로 반영하고, 버전이 비면 방 상태를 다시 조회합니다. 조회하지 못하면 보던 화면 위에 안내와 다시 시도 버튼을 보여줍니다.
 - 새로고침하거나 연결이 끊기면 퇴장되고, 같은 주소에서 직접 다시 입장합니다.
 - 다른 화면으로 가려면 나갈지 먼저 묻습니다. 로그아웃은 묻지 않습니다.
+- 나가기와 방 종료는 성공했거나 방이 이미 끝났을 때(404, 410, 퇴장은 409도)만 화면을 옮깁니다. 다른 오류면 방에 남아 이유를 알립니다.
+- 입장 응답이 오기 전에 다시 연결되거나 로그인이 바뀌면 그 응답은 버립니다.
 - 남은 일: 영상 목록과 같이 재생, 채팅, 방장 재접속
 
 ## 프로필
