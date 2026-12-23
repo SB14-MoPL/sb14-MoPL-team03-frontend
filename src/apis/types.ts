@@ -25,3 +25,14 @@ export type CursorResponseNotificationDto = Schemas['CursorResponseNotificationD
 export type FindNotificationsQuery = paths['/api/notifications']['get']['parameters']['query'];
 export type NotificationReadRequest =
   paths['/api/notifications/read-all']['post']['requestBody']['content']['application/json'];
+
+export type UserProfileDto = Schemas['UserProfileDto'];
+export type UserSummary = Schemas['UserSummary'];
+export type ConversationDto = Schemas['ConversationDto'];
+export type ConversationCreateRequest = Schemas['ConversationCreateRequest'];
+export type DirectMessageDto = Schemas['DirectMessageDto'];
+export type CursorResponseConversationDto = Schemas['CursorResponseConversationDto'];
+export type CursorResponseDirectMessageDto = Schemas['CursorResponseDirectMessageDto'];
+export type FindConversationsQuery = paths['/api/conversations']['get']['parameters']['query'];
+export type FindMessagesQuery =
+  paths['/api/conversations/{conversationId}/direct-messages']['get']['parameters']['query'];
