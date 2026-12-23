@@ -41,29 +41,36 @@ export function refreshSession() {
   return done;
 }
 
+/**
+ * 서버가 401로 거절한 토큰을 새 토큰으로 바꾼다. 다시 보내도 되면 true를 돌려준다.
+ * sentToken과 sessionId는 거절당한 요청을 보낼 때의 값이다.
+ */
+export async function renewRejectedToken(sentToken: string | null, sessionId: number | undefined) {
+  // 로그인하지 않았거나, 요청을 보낸 뒤 세션이 바뀌었으면 다시 보내지 않는다.
+  const isSameSession = () => sessionId === getSessionId();
+  if (useAuthStore.getState().status !== 'signedIn' || !isSameSession()) return false;
+
+  // 다른 요청이 그사이 재발급을 끝냈으면 새 토큰으로 다시 보내기만 한다.
+  if (sentToken !== useAuthStore.getState().accessToken) return true;
+  try {
+    await refreshSession();
+  } catch (refreshError) {
+    // 서버가 재발급을 거절했을 때만 로그아웃한다. 네트워크 오류나 5xx면 로그인 상태를 유지한다.
+    const status = isAxiosError(refreshError) ? refreshError.response?.status : undefined;
+    if (status && status < 500 && isSameSession()) useAuthStore.getState().clearSession();
+    return false;
+  }
+  return isSameSession();
+}
+
 client.interceptors.response.use(undefined, async (error: unknown) => {
   if (!isAxiosError(error) || error.response?.status !== 401 || !error.config) throw error;
 
   const {config} = error;
   if (NO_REFRESH_URLS.includes(config.url ?? '') || config.isRetry) throw error;
 
-  // 로그인하지 않았거나, 요청을 보낸 뒤 세션이 바뀌었으면 다시 보내지 않는다.
-  const isSameSession = () => config.sessionId === getSessionId();
-  if (useAuthStore.getState().status !== 'signedIn' || !isSameSession()) throw error;
-
-  // 다른 요청이 그사이 재발급을 끝냈으면 새 토큰으로 다시 보내기만 한다.
-  const sentToken = config.headers.get('Authorization');
-  if (sentToken === `Bearer ${useAuthStore.getState().accessToken}`) {
-    try {
-      await refreshSession();
-    } catch (refreshError) {
-      // 서버가 재발급을 거절했을 때만 로그아웃한다. 네트워크 오류나 5xx면 로그인 상태를 유지한다.
-      const status = isAxiosError(refreshError) ? refreshError.response?.status : undefined;
-      if (status && status < 500 && isSameSession()) useAuthStore.getState().clearSession();
-      throw error;
-    }
-    if (!isSameSession()) throw error;
-  }
+  const sentToken = String(config.headers.get('Authorization') ?? '').replace('Bearer ', '');
+  if (!(await renewRejectedToken(sentToken, config.sessionId))) throw error;
   return client({...config, isRetry: true});
 });
 
