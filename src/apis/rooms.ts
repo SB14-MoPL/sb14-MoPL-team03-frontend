@@ -7,10 +7,15 @@ import {client} from './client';
 import {cursorPaging} from './cursor';
 import type {
   Admission,
+  CursorResponsePlaylistCard,
   CursorResponseRoom,
+  FindContentPlaylistsQuery,
   FindRoomsQuery,
+  Playback,
   RoomCreateRequest,
   RoomEnterRequest,
+  RoomQueueAddRequest,
+  RoomQueueLoadRequest,
   RoomState,
 } from './types';
 
@@ -40,13 +45,29 @@ export const roomStateKey = ({membershipId}: Membership) => ['rooms', 'state', m
 
 const membershipHeaders = ({membershipId}: Membership) => ({'X-Membership-Id': membershipId});
 
+/** 방 상태와 서버 시계의 차이. 재생 위치를 서버 시각으로 계산할 때 쓴다. */
+export interface RoomSnapshot extends RoomState {
+  /** 서버 시각 - 이 기기의 시각 */
+  clockOffsetMs: number;
+}
+
+export const getClockOffset = ({serverTime}: Playback) => Date.parse(serverTime) - Date.now();
+
+const toSnapshot = (state: RoomState): RoomSnapshot => ({...state, clockOffsetMs: getClockOffset(state.playback)});
+
 /** 처음 값은 입장 응답으로 채우고, 이후는 방 이벤트로 고친다. */
 export function useRoomState(membership: Membership) {
   return useQuery({
     queryKey: roomStateKey(membership),
     queryFn: async ({signal}) =>
-      (await client.get<RoomState>(`/api/rooms/${membership.roomId}`, {headers: membershipHeaders(membership), signal}))
-        .data,
+      toSnapshot(
+        (
+          await client.get<RoomState>(`/api/rooms/${membership.roomId}`, {
+            headers: membershipHeaders(membership),
+            signal,
+          })
+        ).data,
+      ),
     staleTime: Infinity,
     // 조회하는 사이 이벤트로 더 새로워졌으면 늦게 온 응답을 버린다.
     structuralSharing: (previous, next) =>
@@ -67,7 +88,7 @@ function useAdmission<T>(request: (variables: T, connectionId: string) => Promis
     onSuccess: ({connectionId, admission: {membershipId, snapshot}}) => {
       const roomId = snapshot.room.id;
       const membership = {roomId, membershipId, connectionId};
-      queryClient.setQueryData(roomStateKey(membership), snapshot);
+      queryClient.setQueryData(roomStateKey(membership), toSnapshot(snapshot));
       setMembership(membership);
       navigate(`/rooms/${roomId}`);
     },
@@ -85,6 +106,63 @@ export const useEnterRoom = () =>
   useAdmission(
     async (roomId: string, connectionId) =>
       (await client.post<Admission>(`/api/rooms/${roomId}/members`, {connectionId} satisfies RoomEnterRequest)).data,
+  );
+
+/** 방장이 불러올 수 있는, 같은 작품의 플레이리스트. 제목과 작성자로 찾는다. */
+export function useRoomPlaylists(contentId: string, keyword: string) {
+  return useInfiniteQuery({
+    queryKey: ['playlists', 'room', contentId, keyword],
+    queryFn: async ({pageParam, signal}) => {
+      const params: FindContentPlaylistsQuery = {
+        view: 'ROOM',
+        keywordLike: keyword || undefined,
+        ...pageParam,
+        limit: 5,
+        sortDirection: 'DESCENDING',
+      };
+      const path = `/api/contents/${contentId}/playlists`;
+      return (await client.get<CursorResponsePlaylistCard>(path, {params, signal})).data;
+    },
+    ...cursorPaging,
+  });
+}
+
+/** 방의 영상 목록을 바꾼다. 응답이 이벤트보다 먼저 올 수 있어 응답으로도 방 상태를 고친다. */
+function useChangeQueue<T>(
+  membership: Membership,
+  request: (variables: T, expectedVersion: number, headers: Record<string, string>) => Promise<{data: RoomState}>,
+) {
+  const queryClient = useQueryClient();
+  const queryKey = roomStateKey(membership);
+  return useMutation({
+    mutationFn: async (variables: T) => {
+      const {version} = queryClient.getQueryData<RoomSnapshot>(queryKey)!;
+      return (await request(variables, version, membershipHeaders(membership))).data;
+    },
+    onSuccess: state => queryClient.setQueryData(queryKey, toSnapshot(state)),
+    // 그사이 방이 바뀌어 거절됐을 수 있으므로 최신 상태를 다시 조회한다.
+    onError: () => void queryClient.invalidateQueries({queryKey}),
+  });
+}
+
+/** 플레이리스트의 영상으로 방의 목록을 덮어쓴다. */
+export const useLoadQueue = (membership: Membership) =>
+  useChangeQueue(membership, (playlistId: string, expectedVersion, headers) =>
+    client.put(`/api/rooms/${membership.roomId}/queue`, {playlistId, expectedVersion} satisfies RoomQueueLoadRequest, {
+      headers,
+    }),
+  );
+
+export const useAddQueueItem = (membership: Membership) =>
+  useChangeQueue(membership, (url: string, expectedVersion, headers) =>
+    client.post(`/api/rooms/${membership.roomId}/queue/items`, {url, expectedVersion} satisfies RoomQueueAddRequest, {
+      headers,
+    }),
+  );
+
+export const useRemoveQueueItem = (membership: Membership) =>
+  useChangeQueue(membership, (itemId: string, expectedVersion, headers) =>
+    client.delete(`/api/rooms/${membership.roomId}/queue/items/${itemId}`, {headers, params: {expectedVersion}}),
   );
 
 /** 방장이면 방을 끝내고, 참여자면 방에서 나간다. */

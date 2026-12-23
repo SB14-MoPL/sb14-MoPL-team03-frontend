@@ -3,7 +3,7 @@ import {createMember, loadRooms, toRoomState} from '@/mocks/rooms';
 import {db} from '@/mocks/db';
 import {applyRoomEvent, type RoomEvent} from './roomEvents';
 
-const createState = () => ({...toRoomState(loadRooms()[0]!), version: 5});
+const createState = () => ({...toRoomState(loadRooms()[0]!), version: 5, clockOffsetMs: 0});
 const membersEvent = (version: number): RoomEvent => ({
   type: 'MEMBERS',
   roomId: 'room',
