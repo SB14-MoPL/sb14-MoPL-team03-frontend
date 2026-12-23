@@ -3,9 +3,8 @@ import {useParams} from 'react-router';
 import {useContent} from '@/apis/contents';
 import starIcon from '@/assets/icons/star.svg';
 import ContentTags from '@/components/ContentTags';
-import Button from '@/components/ui/Button';
 import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
-import CreatePlaylistDialog from './CreatePlaylistDialog';
+import RelatedPlaylists from './RelatedPlaylists';
 import ReviewDialog from './ReviewDialog';
 
 const PANEL = 'rounded-2xl border border-gray-900 bg-gray-800/40 px-5 py-6 md:px-[30px]';
@@ -14,7 +13,6 @@ export default function ContentDetailPage() {
   const {contentId = ''} = useParams();
   const {data: content, isPending, error, refetch} = useContent(contentId);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
-  const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
 
   if (isPending) return <Loading />;
   if (!content) return <ErrorState error={error} onRetry={() => void refetch()} />;
@@ -48,16 +46,11 @@ export default function ContentDetailPage() {
           <Empty>준비 중입니다.</Empty>
         </section>
         <section className={PANEL}>
-          <div className='flex items-center justify-between gap-2'>
-            <h2 className='text-title1-b text-gray-50'>관련 플레이리스트</h2>
-            <Button onClick={() => setIsCreatingPlaylist(true)}>플레이리스트 만들기</Button>
-          </div>
-          <Empty>준비 중입니다.</Empty>
+          <RelatedPlaylists key={content.id} content={content} />
         </section>
       </div>
 
       {isReviewOpen && <ReviewDialog content={content} onClose={() => setIsReviewOpen(false)} />}
-      {isCreatingPlaylist && <CreatePlaylistDialog content={content} onClose={() => setIsCreatingPlaylist(false)} />}
     </div>
   );
 }

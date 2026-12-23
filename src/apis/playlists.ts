@@ -54,6 +54,22 @@ export function useGroupPlaylists(group: PlaylistGroupDto, filter: PlaylistsFilt
   });
 }
 
+/** 작품 하나에 연결된 플레이리스트. 제목과 작성자로 찾는다. */
+export function useContentPlaylists(
+  contentId: string,
+  filter: Pick<FindContentPlaylistsQuery, 'keywordLike' | 'sortBy' | 'sortDirection'>,
+) {
+  return useInfiniteQuery({
+    queryKey: ['playlists', 'content', contentId, filter],
+    queryFn: async ({pageParam, signal}) => {
+      const params: FindContentPlaylistsQuery = {view: 'DETAIL', ...filter, ...pageParam, limit: 5};
+      const path = `/api/contents/${contentId}/playlists`;
+      return (await client.get<CursorResponsePlaylistCard>(path, {params, signal})).data;
+    },
+    ...cursorPaging,
+  });
+}
+
 export function usePlaylist(playlistId: string) {
   return useQuery({
     queryKey: ['playlists', 'detail', playlistId],
