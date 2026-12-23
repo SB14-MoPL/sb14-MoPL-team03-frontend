@@ -16,7 +16,7 @@
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 완료 |
 | [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
 | [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 준비 중 |
-| [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (알림, 공개 채팅 제외) |
+| [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (알림 제외) |
 
 `/`는 `/contents`로 보냅니다. 로그인하지 않고 회원 화면을 열면 `/sign-in`으로, 관리자가 아닌데 관리자 화면을 열면 `/contents`로 보냅니다.
 
@@ -115,7 +115,11 @@
 
 ## 공통 헤더와 메뉴
 
-- 코드: `src/layouts`
-- API: `POST /api/auth/sign-out`
+- 코드: `src/layouts`, 공개 채팅은 `src/layouts/public-chat`
+- API: `POST /api/auth/sign-out`, `GET /api/public-chats`, `GET`·`POST /api/rooms`, `POST /api/rooms/{roomId}/members`, WebSocket `/pub`·`/sub/public-chats/{type}`
+- 공개 채팅은 왼쪽 아래 버튼으로 열고 유형(영화, TV 시리즈, 스포츠)마다 대화가 따로입니다. 상태: 불러오는 중, 대화, 대화 없음, 오류
+- 지난 대화는 열 때 한 번에 불러오고, 이후 받은 메시지와 ID로 겹치지 않게 합칩니다. 쓰다 만 글은 창을 닫거나 유형을 바꾸면 지워집니다.
+- 그 유형의 활성 시청룸에 바로 입장하거나, 작품을 골라 방을 만듭니다. 방에 들어가면 채팅은 닫힙니다.
+- 시청룸 안에서는 영상을 가리지 않게 방 왼쪽에 붙여 엽니다. 좁은 화면에서는 아래에 붙입니다. 활성 시청룸은 보여주지 않습니다.
 - 좁은 화면에서는 왼쪽 메뉴를 서랍으로 엽니다. 와이어프레임에는 모바일 화면이 없어 따로 정한 모양입니다.
-- 남은 일: 알림함(`GET /api/notifications`, `POST /api/notifications/read-all`, `GET /api/sse`), 공개 채팅(`GET /api/public-chats`, `GET /api/rooms`, WebSocket)
+- 남은 일: 알림함(`GET /api/notifications`, `POST /api/notifications/read-all`, `GET /api/sse`)
