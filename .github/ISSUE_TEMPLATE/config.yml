@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🎵 모두의 플리 요구사항 (노션)
+    url: https://codeit.notion.site/2a16fd228e8d8110a676fb33f5a0c221
+    about: 기능·기술 요구사항
+  - name: 🗺️ 화면 지도
+    url: https://github.com/SB14-MoPL/sb14-MoPL-team03-frontend/blob/dev/docs/screens/README.md
+    about: 화면별 라우트, 쓰는 API, 구현 여부
+  - name: 📘 API 명세
+    url: https://github.com/SB14-MoPL/sb14-MoPL-team03-frontend/blob/dev/openapi/README.md
+    about: 프론트엔드 개발에 쓰는 명세 초안과 백엔드와 맞춰야 하는 점
