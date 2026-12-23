@@ -9,6 +9,7 @@ import SignInPage from '@/pages/auth/SignInPage';
 import SignUpPage from '@/pages/auth/SignUpPage';
 import ContentDetailPage from '@/pages/content-detail/ContentDetailPage';
 import ContentsPage from '@/pages/contents/ContentsPage';
+import PlaylistDetailPage from '@/pages/playlist-detail/PlaylistDetailPage';
 import PlaylistsPage from '@/pages/playlists/PlaylistsPage';
 
 export default function App() {
@@ -32,7 +33,7 @@ export default function App() {
             <Route path='/contents' element={<ContentsPage />} />
             <Route path='/contents/:contentId' element={<ContentDetailPage />} />
             <Route path='/playlists' element={<PlaylistsPage />} />
-            <Route path='/playlists/:playlistId' element={<ComingSoonPage title='플레이리스트 상세' />} />
+            <Route path='/playlists/:playlistId' element={<PlaylistDetailPage />} />
             <Route path='/rooms/:roomId' element={<ComingSoonPage title='시청룸' />} />
             <Route path='/profiles/:userId' element={<ComingSoonPage title='프로필' />} />
             <Route path='/conversations' element={<ComingSoonPage title='메시지' />} />
