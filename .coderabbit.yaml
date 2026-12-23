@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+tone_instructions: '팀원에게 존댓말로, 문제·이유·수정 제안 순서로 짧게 리뷰합니다. 확실하지 않은 내용은 질문 형태로 남깁니다.'
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - dev
+      - main
+  path_filters:
+    - '!**/*.md'
+    - '!package-lock.json'
+    - '!docs/wireframe/**'
+    - '!openapi/source/**'
+    - '!openapi/openapi.json'
+    - '!src/apis/generated/**'
+  path_instructions:
+    - path: 'src/**'
+      instructions: |
+        스택: React 19, TypeScript(strict), Vite, Tailwind CSS 4, React Router 7, TanStack Query 5, Zustand 5. 구버전 API로 바꾸라는 제안은 하지 않습니다.
+        포맷과 클래스 순서는 Prettier가 처리하므로 지적하지 않습니다.
+
+        - 서버 데이터는 TanStack Query로만 다룹니다. useState나 Zustand에 복사한 코드를 지적합니다.
+        - API 타입은 src/apis/generated에서 가져옵니다. 손으로 다시 적은 응답 타입을 지적합니다.
+        - 화면과 API 코드가 Mock인지 확인하는 분기를 지적합니다. Mock은 src/mocks에만 둡니다.
+        - 로딩, 빈 상태, 오류 표시가 빠진 화면을 지적합니다.
+        - 토큰을 localStorage나 sessionStorage에 저장하는 코드를 지적합니다.
+        - 라벨 없는 입력창과 버튼, 키보드로 쓸 수 없는 동작을 지적합니다.
+        - 한 번만 쓰는 추상화와 필요 없는 useEffect, useMemo, useCallback을 지적합니다.
+    - path: 'src/**/*.test.{ts,tsx}'
+      instructions: |
+        사용자가 보는 동작을 검사하는지 확인합니다. 구현 세부(내부 상태, 클래스 이름)에 기대는 테스트를 지적합니다.
+        API는 MSW로 대신합니다. axios나 API 훅을 직접 mock하는 코드를 지적합니다.
+
+chat:
+  auto_reply: true
