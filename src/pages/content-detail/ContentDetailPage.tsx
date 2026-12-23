@@ -3,7 +3,9 @@ import {useLocation, useParams} from 'react-router';
 import {useContent} from '@/apis/contents';
 import starIcon from '@/assets/icons/star.svg';
 import ContentTags from '@/components/ContentTags';
+import Button from '@/components/ui/Button';
 import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
+import CreatePlaylistDialog from './CreatePlaylistDialog';
 import ReviewDialog from './ReviewDialog';
 import RoomSection from './RoomSection';
 
@@ -15,6 +17,7 @@ export default function ContentDetailPage() {
   // 리뷰 창에서 프로필 팝업을 거쳐 다른 작품으로 가면 창이 닫히도록, 창을 연 위치를 기억한다.
   const {key: locationKey} = useLocation();
   const [reviewOpenedAt, setReviewOpenedAt] = useState<string>();
+  const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
 
   if (isPending) return <Loading />;
   if (!content) return <ErrorState error={error} onRetry={() => void refetch()} />;
@@ -47,7 +50,10 @@ export default function ContentDetailPage() {
           <RoomSection content={content} />
         </section>
         <section className={PANEL}>
-          <h2 className='text-title1-b text-gray-50'>관련 플레이리스트</h2>
+          <div className='flex items-center justify-between gap-2'>
+            <h2 className='text-title1-b text-gray-50'>관련 플레이리스트</h2>
+            <Button onClick={() => setIsCreatingPlaylist(true)}>플레이리스트 만들기</Button>
+          </div>
           <Empty>준비 중입니다.</Empty>
         </section>
       </div>
@@ -55,6 +61,7 @@ export default function ContentDetailPage() {
       {reviewOpenedAt === locationKey && (
         <ReviewDialog content={content} onClose={() => setReviewOpenedAt(undefined)} />
       )}
+      {isCreatingPlaylist && <CreatePlaylistDialog content={content} onClose={() => setIsCreatingPlaylist(false)} />}
     </div>
   );
 }

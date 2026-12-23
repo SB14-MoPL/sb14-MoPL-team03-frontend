@@ -4,6 +4,7 @@ import {stompHandlers} from '../realtime/stompServer';
 import {fail, forbidden} from '../respond';
 import {authHandlers} from './auth';
 import {contentHandlers} from './contents';
+import {playlistHandlers} from './playlists';
 import {followHandlers} from './follows';
 import {profileHandlers} from './profiles';
 import {reviewHandlers} from './reviews';
@@ -24,6 +25,7 @@ export const handlers = [
   ...followHandlers,
   ...contentHandlers,
   ...reviewHandlers,
+  ...playlistHandlers,
   ...roomHandlers,
   ...eventStreamHandlers,
   ...stompHandlers,

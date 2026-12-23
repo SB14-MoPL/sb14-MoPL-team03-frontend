@@ -10,8 +10,8 @@
 | [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 준비 중 |
 | [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 (관리자 기능 제외) |
 | [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (관련 플레이리스트 제외) |
-| [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 준비 중 |
-| [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 준비 중 |
+| [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 완료 |
+| [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 일부 (반응, 댓글, 구독 제외) |
 | [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 일부 (영상과 채팅 제외) |
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 완료 |
 | [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
@@ -63,11 +63,24 @@
 
 ## 플레이리스트
 
-- API: `GET`·`POST /api/playlists`, `POST /api/videos/preview`, `GET /api/contents`
+- 코드: `src/pages/playlists`, 만들기 창은 `src/pages/content-detail/CreatePlaylistDialog.tsx`, 카드는 `src/components/PlaylistCard.tsx`
+- API: `GET`·`POST /api/playlists`, `GET /api/contents/{contentId}/playlists`(`view=TAB`), `POST /api/videos/preview`
+- 상태: 불러오는 중, 목록, 이어서 불러오는 중, 이어서 불러오기 실패, 결과 없음, 오류
+- 작품별로 묶어 4개씩 보여주고, 묶음마다 옆으로 스크롤하면 5개씩 이어서 불러옵니다. 작품 순서는 고정이고 정렬은 묶음 안에만 적용됩니다.
+- 유형, 검색어(플레이리스트 제목·작품 제목·작성자), 정렬(최신순·좋아요순)을 바꾸면 처음부터 다시 불러옵니다.
+- 만들기 버튼은 작품 상세에만 있습니다. 보고 있는 작품에 연결되고, 첫 영상의 링크를 확인해야 만들 수 있습니다.
+- Mock에서 `https://youtu.be/dQ1moplLOCK`은 재생할 수 없는 영상입니다. 다른 유튜브 링크는 모두 쓸 수 있습니다.
 
 ## 플레이리스트 상세
 
-- API: `GET`·`PATCH`·`DELETE /api/playlists/{playlistId}`와 그 아래 `items`, `reaction`, `comments`, `subscription`
+- 코드: `src/pages/playlist-detail`, 유튜브 플레이어 스크립트는 `src/components/youtubeApi.ts`에서 불러옵니다.
+- API: `GET`·`PATCH`·`DELETE /api/playlists/{playlistId}`, `GET`·`POST /api/playlists/{playlistId}/items`, `DELETE /api/playlists/{playlistId}/items/{itemId}`
+- 상태: 불러오는 중, 상세, 오류(없거나 삭제된 플레이리스트 포함). 영상은 이어서 불러오는 중, 이어서 불러오기 실패가 따로 있습니다.
+- 영상은 추가한 순서로 5개씩 이어서 불러옵니다. 첫 5개는 상세 응답에 들어 있습니다.
+- 영상을 누르면 오른쪽 아래 작은 플레이어로 재생합니다. 이 화면을 나가면 닫힙니다. 서버에 저장하는 값은 없습니다.
+- 제목·설명 수정, 삭제, 영상 추가와 빼기는 작성자와 관리자에게만 보입니다.
+- Mock에서는 `등대 예고편 모음`의 앞 세 영상만 실제로 재생됩니다. 나머지는 재생할 수 없다는 안내가 나옵니다.
+- 남은 일: 반응(`reaction`), 댓글(`comments`), 구독(`subscription`)
 
 ## 시청룸
 
