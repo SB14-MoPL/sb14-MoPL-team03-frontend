@@ -20,12 +20,13 @@ function validate({email, name, password, passwordConfirm}: SignUpForm) {
 
 export default function SignUpPage() {
   const navigate = useNavigate();
-  const {mutate: signUp, isPending, error} = useSignUp();
+  const {mutate: signUp, isPending, error, reset} = useSignUp();
   const [form, setForm] = useState(EMPTY_FORM);
   const [inputErrors, setInputErrors] = useState<Partial<SignUpForm>>({});
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    reset(); // 이전 서버 오류가 입력 오류와 함께 남지 않게 지운다
     const nextErrors = validate(form);
     setInputErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
