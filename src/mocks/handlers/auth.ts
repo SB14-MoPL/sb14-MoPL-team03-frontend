@@ -10,6 +10,7 @@ const TEMPORARY_PASSWORD = 'temp-1234';
 const RESET_SECONDS = 180;
 
 function startSession(user: MockUser, temporaryPasswordUsed = false) {
+  if (user.locked) return fail(403, 'LockedException', '잠긴 계정입니다. 관리자에게 문의해 주세요.');
   const accessToken = crypto.randomUUID();
   db.session = {userId: user.id, accessToken};
   saveDb();
@@ -27,7 +28,7 @@ export const authHandlers = [
     const user = db.users.find(({email}) => email === form.get('username')?.toLowerCase());
     const password = form.get('password');
     const reset = db.passwordResets.find(({email, endsAt}) => email === user?.email && endsAt > Date.now());
-    if (user && reset?.password === password) {
+    if (user && !user.locked && reset?.password === password) {
       // 로그인한 순간 임시 비밀번호가 새 비밀번호가 된다.
       user.password = reset.password;
       reset.password = '';

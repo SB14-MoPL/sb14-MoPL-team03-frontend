@@ -10,6 +10,9 @@ export type SignInRequest = Schemas['SignInRequest'];
 export type ResetPasswordRequest = Schemas['ResetPasswordRequest'];
 export type ResetResult = Schemas['ResetResult'];
 export type ChangePasswordRequest = Schemas['ChangePasswordRequest'];
+export type UserRoleUpdateRequest = Schemas['UserRoleUpdateRequest'];
+export type UserLockUpdateRequest = Schemas['UserLockUpdateRequest'];
+export type CursorResponseUserDto = Schemas['CursorResponseUserDto'];
 export type JwtDto = Schemas['JwtDto'];
 export type ContentDto = Schemas['ContentDto'];
 export type ContentDetailDto = Schemas['ContentDetailDto'];
@@ -20,5 +23,6 @@ export type ReviewCreateRequest = Schemas['ReviewCreateRequest'];
 export type ReviewUpdateRequest = Schemas['ReviewUpdateRequest'];
 export type CursorResponseReviewDto = Schemas['CursorResponseReviewDto'];
 
+export type FindUsersQuery = paths['/api/users']['get']['parameters']['query'];
 export type FindContentsQuery = paths['/api/contents']['get']['parameters']['query'];
 export type FindReviewsQuery = paths['/api/reviews']['get']['parameters']['query'];
