@@ -12,7 +12,7 @@ export default defineConfig({
   },
   server: {
     // Mock을 끄면(VITE_USE_MOCK=false) 백엔드로 넘긴다. 브라우저에는 같은 출처라 CORS 설정이 필요 없고 쿠키도 그대로 오간다.
-    proxy: {'/api': 'http://localhost:8080'},
+    proxy: {'/api': 'http://localhost:8080', '/ws': {target: 'ws://localhost:8080', ws: true}},
   },
   test: {
     environment: 'jsdom',

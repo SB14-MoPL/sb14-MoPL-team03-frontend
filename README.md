@@ -31,7 +31,7 @@ cp .env.example .env    # VITE_USE_MOCK=false 로 변경
 npm run dev
 ```
 
-`/api` 요청은 Vite proxy가 백엔드로 넘기므로 CORS 설정이 필요 없습니다.
+`/api` 요청과 `/ws` WebSocket은 Vite proxy가 백엔드로 넘기므로 CORS 설정이 필요 없습니다.
 
 ## 명령
 
