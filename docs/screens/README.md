@@ -9,10 +9,10 @@
 | [비밀번호 초기화](#비밀번호-초기화) | `/reset-password` | 로그인 전 | 준비 중 |
 | [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 준비 중 |
 | [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 (관리자 기능 제외) |
-| [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (작품 정보와 리뷰) |
+| [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (관련 플레이리스트 제외) |
 | [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 준비 중 |
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 준비 중 |
-| [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 준비 중 |
+| [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 일부 (영상과 채팅 제외) |
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 완료 |
 | [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
 | [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 준비 중 |
@@ -53,12 +53,13 @@
 ## 작품 상세
 
 - 코드: `src/pages/content-detail`
-- API: `GET /api/contents/{contentId}`, `GET`·`POST /api/reviews`, `PATCH`·`DELETE /api/reviews/{reviewId}`
+- API: `GET /api/contents/{contentId}`, `GET`·`POST /api/reviews`, `PATCH`·`DELETE /api/reviews/{reviewId}`, `GET`·`POST /api/rooms`, `POST /api/rooms/{roomId}/members`
 - 상태: 불러오는 중, 상세, 오류. 리뷰 창은 목록, 작성·수정, 삭제 확인을 오갑니다.
 - 리뷰 작성자를 누르면 [프로필 팝업](#프로필)이 열립니다.
 - 내 리뷰는 `myReview`로 받아 목록 맨 위에 따로 보여줍니다. 내 리뷰가 있으면 작성 버튼이 없습니다.
 - 관리자는 다른 회원의 리뷰도 수정하고 삭제할 수 있습니다.
-- 남은 일: 활성 시청룸(`GET`·`POST /api/rooms`), 관련 플레이리스트(`GET /api/contents/{contentId}/playlists`)
+- 활성 시청룸을 보여주고, 여기서 시청룸을 만들거나 입장합니다. 거절되면 이유를 창으로 알립니다.
+- 남은 일: 관련 플레이리스트(`GET /api/contents/{contentId}/playlists`)
 
 ## 플레이리스트
 
@@ -70,7 +71,13 @@
 
 ## 시청룸
 
-- API: `/api/rooms/{roomId}` 아래 전체. 재생, 채팅, 참여자 변경은 WebSocket입니다.
+- 코드: `src/pages/room`. 만들기와 입장 거절 안내는 `src/components`에 있습니다.
+- API: `GET /api/rooms/{roomId}`, `POST /api/rooms/{roomId}/members`, `DELETE /api/rooms/{roomId}/members/me`, `POST /api/rooms/{roomId}/close`, WebSocket `/sub/rooms/{roomId}/events`
+- 상태: 입장 전, 불러오는 중, 방 화면, 나가기·종료 확인, 오류
+- 이 창의 참여 정보는 `src/stores/roomStore.ts`에, 방 상태는 Query 캐시에 있습니다. 이벤트는 `roomEvents.ts`가 버전 순서대로 반영하고, 버전이 비면 방 상태를 다시 조회합니다.
+- 새로고침하거나 연결이 끊기면 퇴장되고, 같은 주소에서 직접 다시 입장합니다.
+- 다른 화면으로 가려면 나갈지 먼저 묻습니다. 로그아웃은 묻지 않습니다.
+- 남은 일: 영상 목록과 같이 재생, 채팅, 방장 재접속
 
 ## 프로필
 
