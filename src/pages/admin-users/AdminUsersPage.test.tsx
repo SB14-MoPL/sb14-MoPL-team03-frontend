@@ -70,3 +70,21 @@ test('목록을 불러오지 못하면 오류와 다시 시도 버튼을 보여�
   await user.click(screen.getByRole('button', {name: '다시 시도'}));
   expect(await screen.findByText('jisu@example.com')).toBeInTheDocument();
 });
+
+test('바꾼 뒤 목록을 다시 불러오지 못해도 바뀐 값을 보여준다', async () => {
+  signInAs('admin@example.com');
+  const user = renderApp('/admin/users');
+  await screen.findByText('minji@example.com');
+  server.use(http.get('/api/users', () => forbidden()));
+
+  await user.click(screen.getByRole('button', {name: '민지 계정 잠금'}));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', {name: '잠금'}));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.getByRole('button', {name: '민지 계정 해제'})).toBeInTheDocument();
+
+  await user.click(screen.getByRole('switch', {name: '민지 관리자 권한'}));
+  await user.click(screen.getByRole('button', {name: '변경'}));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.getByRole('switch', {name: '민지 관리자 권한'})).toBeChecked();
+  expect(screen.getByRole('switch', {name: '지수 관리자 권한'})).not.toBeChecked();
+});
