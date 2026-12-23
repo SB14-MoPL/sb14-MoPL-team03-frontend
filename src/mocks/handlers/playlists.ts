@@ -1,16 +1,19 @@
 import {http, HttpResponse} from 'msw';
 import type {
   CursorResponseGroup,
+  CursorResponseItem,
   CursorResponsePlaylistCard,
   PlaylistCardDto,
   PlaylistCreateRequest,
   PlaylistDto,
+  PlaylistItemDto,
+  PlaylistUpdateRequest,
   VideoDto,
 } from '@/apis/types';
 import {toContentDto, toPlaylistCardDto} from '../convert';
 import {db, saveDb} from '../db';
 import type {MockPlaylist} from '../playlistSeed';
-import {fail, findRequester, notFound, paginate, unauthorized} from '../respond';
+import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
 import {checkLink} from '../videos';
 
 const badRequest = () => fail(400, 'MethodArgumentNotValidException', '올바른 입력이 아닙니다.');
@@ -52,6 +55,16 @@ function toPlaylistDto(playlist: MockPlaylist, requesterId: string): PlaylistDto
     content: toContentDto(db.contents.find(({id}) => id === playlist.contentId)!),
     items: paginate(playlist.items, FIRST_ITEMS_URL, item => item.position),
   };
+}
+
+/** 고칠 수 있는 회원(작성자와 관리자)인지 확인하고 플레이리스트를 찾는다. */
+function findEditable(request: Request, playlistId: string) {
+  const requester = findRequester(request);
+  if (!requester) return {error: unauthorized()};
+  const playlist = db.playlists.find(({id}) => id === playlistId);
+  if (!playlist) return {error: notFound()};
+  if (playlist.ownerId !== requester.id && requester.role !== 'ADMIN') return {error: forbidden()};
+  return {requester, playlist};
 }
 
 export const playlistHandlers = [
@@ -124,5 +137,67 @@ export const playlistHandlers = [
     const {url} = (await request.json()) as {url: string};
     const {video, error} = checkLink(url);
     return video ? HttpResponse.json<VideoDto>(video) : error;
+  }),
+
+  http.get('/api/playlists/:playlistId', ({request, params}) => {
+    const requester = findRequester(request);
+    if (!requester) return unauthorized();
+    const playlist = db.playlists.find(({id}) => id === params.playlistId);
+    return playlist ? HttpResponse.json<PlaylistDto>(toPlaylistDto(playlist, requester.id)) : notFound();
+  }),
+
+  http.patch<{playlistId: string}>('/api/playlists/:playlistId', async ({request, params}) => {
+    const {requester, playlist, error} = findEditable(request, params.playlistId);
+    if (!playlist) return error;
+    const {title = playlist.title, description = playlist.description} =
+      (await request.json()) as PlaylistUpdateRequest;
+    if (!isValidText(title, 50) || !isValidText(description, 500)) return badRequest();
+    if (title === playlist.title && description === playlist.description) {
+      return fail(409, 'MoplException', '바뀐 내용이 없습니다.');
+    }
+    Object.assign(playlist, {title, description, updatedAt: new Date().toISOString()});
+    saveDb();
+    return HttpResponse.json<PlaylistCardDto>(toPlaylistCardDto(playlist, requester.id));
+  }),
+
+  http.delete<{playlistId: string}>('/api/playlists/:playlistId', ({request, params}) => {
+    const {playlist, error} = findEditable(request, params.playlistId);
+    if (!playlist) return error;
+    db.playlists = db.playlists.filter(({id}) => id !== playlist.id);
+    saveDb();
+    return new HttpResponse(null, {status: 204});
+  }),
+
+  http.get('/api/playlists/:playlistId/items', ({request, params}) => {
+    if (!findRequester(request)) return unauthorized();
+    const playlist = db.playlists.find(({id}) => id === params.playlistId);
+    if (!playlist) return notFound();
+    return HttpResponse.json<CursorResponseItem>(paginate(playlist.items, new URL(request.url), item => item.position));
+  }),
+
+  http.post<{playlistId: string}>('/api/playlists/:playlistId/items', async ({request, params}) => {
+    const {playlist, error} = findEditable(request, params.playlistId);
+    if (!playlist) return error;
+    const {video, error: linkError} = checkLink(((await request.json()) as {url: string}).url);
+    if (!video) return linkError;
+    if (playlist.items.some(item => item.video.youtubeVideoId === video.youtubeVideoId)) {
+      return fail(409, 'MoplException', '이미 이 플레이리스트에 있는 영상입니다.');
+    }
+    const item: PlaylistItemDto = {id: crypto.randomUUID(), position: playlist.items.at(-1)!.position + 1, video};
+    playlist.items.push(item);
+    playlist.updatedAt = new Date().toISOString();
+    saveDb();
+    return HttpResponse.json<PlaylistItemDto>(item, {status: 201});
+  }),
+
+  http.delete<{playlistId: string; itemId: string}>('/api/playlists/:playlistId/items/:itemId', ({request, params}) => {
+    const {playlist, error} = findEditable(request, params.playlistId);
+    if (!playlist) return error;
+    if (!playlist.items.some(({id}) => id === params.itemId)) return notFound();
+    if (playlist.items.length === 1) return fail(409, 'MoplException', '마지막 영상은 뺄 수 없습니다.');
+    playlist.items = playlist.items.filter(({id}) => id !== params.itemId);
+    playlist.updatedAt = new Date().toISOString();
+    saveDb();
+    return new HttpResponse(null, {status: 204});
   }),
 ];
