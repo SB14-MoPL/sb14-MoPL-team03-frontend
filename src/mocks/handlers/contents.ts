@@ -1,8 +1,39 @@
 import {http, HttpResponse} from 'msw';
-import type {ContentDetailDto, CursorResponseContentDto} from '@/apis/types';
+import type {ContentCreateRequest, ContentDetailDto, ContentDto, CursorResponseContentDto} from '@/apis/types';
 import {toContentDto, toReviewDto} from '../convert';
-import {db} from '../db';
-import {findRequester, notFound, paginate, unauthorized} from '../respond';
+import {db, saveDb} from '../db';
+import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
+import {type MockContent, posterUrl} from '../seed';
+
+const MAX_IMAGE_BYTES = 1024 * 1024;
+
+const invalidInput = (message = '올바른 입력이 아닙니다.') => fail(400, 'MethodArgumentNotValidException', message);
+
+function findAdminError(request: Request) {
+  const requester = findRequester(request);
+  if (!requester) return unauthorized();
+  return requester.role === 'ADMIN' ? undefined : forbidden();
+}
+
+/** multipart 본문에서 작품 정보와 썸네일 주소를 꺼낸다. 이미지는 탭에 저장할 수 있게 data URL로 바꾼다. */
+async function readContentForm(request: Request) {
+  const form = await request.formData();
+  const part = form.get('request');
+  if (!part) return {error: invalidInput()};
+  const body = JSON.parse(typeof part === 'string' ? part : await part.text()) as ContentCreateRequest;
+  const {title, description, tags} = body;
+  if (!title.trim() || title.length > 100 || !description.trim() || description.length > 1000) {
+    return {error: invalidInput()};
+  }
+  if (tags.some(tag => !tag.trim() || tag.length > 100)) return {error: invalidInput()};
+
+  const image = form.get('thumbnail');
+  if (!image || typeof image === 'string') return {body};
+  if (image.size > MAX_IMAGE_BYTES) return {error: invalidInput('Mock에는 1MB 이하 이미지만 올릴 수 있습니다.')};
+  const bytes = new Uint8Array(await image.arrayBuffer());
+  const base64 = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+  return {body, thumbnailUrl: `data:${image.type};base64,${base64}`};
+}
 
 export const contentHandlers = [
   http.get('/api/contents', ({request}) => {
@@ -32,5 +63,44 @@ export const contentHandlers = [
       ...toContentDto(content),
       myReview: myReview ? toReviewDto(myReview) : null,
     });
+  }),
+
+  http.post('/api/contents', async ({request}) => {
+    const adminError = findAdminError(request);
+    if (adminError) return adminError;
+    const {body, thumbnailUrl, error} = await readContentForm(request);
+    if (error) return error;
+    const content: MockContent = {
+      ...body,
+      id: crypto.randomUUID(),
+      thumbnailUrl: thumbnailUrl ?? posterUrl(body.title, 215),
+      watcherCount: 0,
+      createdAt: new Date().toISOString(),
+    };
+    db.contents.push(content);
+    saveDb();
+    return HttpResponse.json<ContentDto>(toContentDto(content), {status: 201});
+  }),
+
+  http.patch('/api/contents/:contentId', async ({request, params}) => {
+    const adminError = findAdminError(request);
+    if (adminError) return adminError;
+    const content = db.contents.find(({id}) => id === params.contentId);
+    if (!content) return notFound();
+    const {body, thumbnailUrl, error} = await readContentForm(request);
+    if (error) return error;
+    Object.assign(content, body, thumbnailUrl && {thumbnailUrl});
+    saveDb();
+    return HttpResponse.json<ContentDto>(toContentDto(content));
+  }),
+
+  http.delete('/api/contents/:contentId', ({request, params}) => {
+    const adminError = findAdminError(request);
+    if (adminError) return adminError;
+    if (!db.contents.some(({id}) => id === params.contentId)) return notFound();
+    db.contents = db.contents.filter(({id}) => id !== params.contentId);
+    db.reviews = db.reviews.filter(review => review.contentId !== params.contentId);
+    saveDb();
+    return new HttpResponse(null, {status: 204});
   }),
 ];

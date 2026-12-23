@@ -2,7 +2,7 @@ import {useMutation} from '@tanstack/react-query';
 import {toast} from 'sonner';
 import {useAuthStore} from '@/stores/authStore';
 import {client} from './client';
-import type {JwtDto, SignInRequest, UserCreateRequest, UserDto} from './types';
+import type {JwtDto, ResetPasswordRequest, ResetResult, SignInRequest, UserCreateRequest, UserDto} from './types';
 
 export function useSignUp() {
   return useMutation({
@@ -19,6 +19,14 @@ export function useSignIn() {
       toast.success('로그인에 성공했습니다'); // 로그인 화면은 곧 사라지므로 여기서 알린다
       useAuthStore.getState().setSession(jwt);
     },
+  });
+}
+
+/** 임시 비밀번호를 요청한다. 가입하지 않은 이메일이어도 똑같이 성공한다. */
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: async (request: ResetPasswordRequest) =>
+      (await client.post<ResetResult>('/api/auth/reset-password', request)).data,
   });
 }
 

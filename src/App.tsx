@@ -5,6 +5,9 @@ import AuthLayout from '@/layouts/AuthLayout';
 import {GuestOnly, RequireAdmin, RequireAuth} from '@/layouts/guards';
 import ComingSoonPage from '@/pages/ComingSoonPage';
 import NotFoundPage from '@/pages/NotFoundPage';
+import AdminUsersPage from '@/pages/admin-users/AdminUsersPage';
+import ChangePasswordPage from '@/pages/auth/ChangePasswordPage';
+import ResetPasswordPage from '@/pages/auth/ResetPasswordPage';
 import SignInPage from '@/pages/auth/SignInPage';
 import SignUpPage from '@/pages/auth/SignUpPage';
 import ContentDetailPage from '@/pages/content-detail/ContentDetailPage';
@@ -19,13 +22,13 @@ export default function App() {
           <Route element={<AuthLayout />}>
             <Route path='/sign-in' element={<SignInPage />} />
             <Route path='/sign-up' element={<SignUpPage />} />
-            <Route path='/reset-password' element={<ComingSoonPage title='비밀번호 초기화' />} />
+            <Route path='/reset-password' element={<ResetPasswordPage />} />
           </Route>
         </Route>
 
         <Route element={<RequireAuth />}>
           <Route element={<AuthLayout />}>
-            <Route path='/change-password' element={<ComingSoonPage title='새 비밀번호 정하기' />} />
+            <Route path='/change-password' element={<ChangePasswordPage />} />
           </Route>
           <Route element={<AppLayout />}>
             <Route path='/' element={<Navigate to='/contents' replace />} />
@@ -38,7 +41,7 @@ export default function App() {
             <Route path='/conversations' element={<ComingSoonPage title='메시지' />} />
             <Route path='/conversations/:conversationId' element={<ComingSoonPage title='메시지' />} />
             <Route element={<RequireAdmin />}>
-              <Route path='/admin/users' element={<ComingSoonPage title='사용자 관리' />} />
+              <Route path='/admin/users' element={<AdminUsersPage />} />
             </Route>
           </Route>
         </Route>

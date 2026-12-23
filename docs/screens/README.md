@@ -6,16 +6,16 @@
 |---|---|---|---|
 | [로그인](#로그인) | `/sign-in` | 로그인 전 | 완료 (소셜 로그인 제외) |
 | [회원가입](#회원가입) | `/sign-up` | 로그인 전 | 완료 |
-| [비밀번호 초기화](#비밀번호-초기화) | `/reset-password` | 로그인 전 | 준비 중 |
-| [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 준비 중 |
-| [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 (관리자 기능 제외) |
+| [비밀번호 초기화](#비밀번호-초기화) | `/reset-password` | 로그인 전 | 완료 |
+| [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 완료 |
+| [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 |
 | [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (작품 정보와 리뷰) |
 | [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 준비 중 |
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 준비 중 |
 | [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 준비 중 |
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 완료 |
 | [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
-| [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 준비 중 |
+| [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 완료 |
 | [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (알림, 공개 채팅 제외) |
 
 `/`는 `/contents`로 보냅니다. 로그인하지 않고 회원 화면을 열면 `/sign-in`으로, 관리자가 아닌데 관리자 화면을 열면 `/contents`로 보냅니다.
@@ -36,19 +36,26 @@
 
 ## 비밀번호 초기화
 
+- 코드: `src/pages/auth/ResetPasswordPage.tsx`
 - API: `POST /api/auth/reset-password`, `POST /api/auth/sign-in`
+- 상태: 이메일 입력, 요청 중, 재요청 대기(남은 시간), 임시 비밀번호 입력, 로그인 중, 실패 문구
+- 가입하지 않은 이메일이어도 같은 안내를 보여줍니다.
+- 남은 시간은 202 응답의 `retryAfterSeconds`와 429 응답의 `Retry-After`로 셉니다.
 
 ## 새 비밀번호 정하기
 
+- 코드: `src/pages/auth/ChangePasswordPage.tsx`
 - API: `PATCH /api/users/{userId}/password`
+- 상태: 입력 중, 칸별 입력 오류, 변경 중, 실패 문구
+- 나중에 하기는 요청 없이 `/contents`로 갑니다. 임시 비밀번호가 그대로 비밀번호가 됩니다.
 
 ## 작품 목록
 
-- 코드: `src/pages/contents`
-- API: `GET /api/contents`
+- 코드: `src/pages/contents`, `src/components/ContentFormDialog.tsx`
+- API: `GET`·`POST /api/contents`, `PATCH`·`DELETE /api/contents/{contentId}`
 - 상태: 불러오는 중, 목록, 이어서 불러오는 중, 이어서 불러오기 실패, 결과 없음, 오류
 - 유형(전체·영화·TV 시리즈·스포츠), 검색어, 정렬(최신순·평점순)을 바꾸면 처음부터 다시 불러옵니다.
-- 남은 일: 관리자의 작품 등록·수정·삭제(`POST`, `PATCH`, `DELETE /api/contents`)
+- 관리자에게는 헤더의 콘텐츠 등록 버튼과 카드의 옵션 메뉴(수정, 삭제)가 보입니다. 유형은 등록할 때만 고를 수 있습니다.
 
 ## 작품 상세
 
@@ -88,7 +95,11 @@
 
 ## 사용자 관리
 
+- 코드: `src/pages/admin-users`
 - API: `GET /api/users`, `PATCH /api/users/{userId}/role`, `PATCH /api/users/{userId}/locked`
+- 상태: 불러오는 중, 목록, 이어서 불러오는 중, 이어서 불러오기 실패, 결과 없음, 오류, 잠금·권한 변경 확인
+- 이름과 이메일은 `keywordLike` 하나로 검색하고, 최근에 가입한 회원부터 보여줍니다.
+- 자기 자신의 잠금과 권한 버튼은 누를 수 없습니다.
 
 ## 공통 헤더와 메뉴
 

@@ -7,6 +7,7 @@ import bellIcon from '@/assets/icons/bell.svg';
 import logoIcon from '@/assets/icons/logo.svg';
 import menuIcon from '@/assets/icons/menu.svg';
 import plusIcon from '@/assets/icons/plus.svg';
+import ContentFormDialog from '@/components/ContentFormDialog';
 import {useAuthStore} from '@/stores/authStore';
 import NavMenu from './NavMenu';
 import PageOutlet from './PageOutlet';
@@ -19,6 +20,7 @@ export default function AppLayout() {
   const user = useAuthStore(state => state.user);
   const [isFolded, setIsFolded] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isContentFormOpen, setIsContentFormOpen] = useState(false);
 
   // 서랍을 연 채 화면이 넓어지면(md) 닫는다. 넓은 화면에서는 왼쪽 메뉴를 쓴다.
   useEffect(() => {
@@ -54,7 +56,7 @@ export default function AppLayout() {
           {user.role === 'ADMIN' && (
             <button
               type='button'
-              onClick={showComingSoon}
+              onClick={() => setIsContentFormOpen(true)}
               className='flex items-center gap-1 rounded-full bg-gray-800/50 px-[18px] py-2.5 text-body2-sb text-gray-300'
             >
               <img src={plusIcon} alt='' className='size-5 p-0.5' />
@@ -94,6 +96,8 @@ export default function AppLayout() {
           </RadixDialog.Content>
         </RadixDialog.Portal>
       </RadixDialog.Root>
+
+      {isContentFormOpen && <ContentFormDialog onClose={() => setIsContentFormOpen(false)} />}
 
       <button
         type='button'
