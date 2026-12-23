@@ -5,3 +5,4 @@ openapi/source
 openapi/openapi.json
 docs/wireframe
 *.md
+.claude/settings.local.json
