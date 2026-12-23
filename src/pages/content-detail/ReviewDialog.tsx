@@ -41,7 +41,7 @@ export default function ReviewDialog({content, onClose}: {content: ContentDetail
       <Dialog title='리뷰 삭제' onClose={onClose}>
         <p className='text-body2-m-140 text-gray-300'>정말 삭제하시겠습니까?</p>
         <div className='flex justify-end gap-2'>
-          <Button variant='secondary' onClick={showList}>
+          <Button variant='secondary' onClick={showList} disabled={isDeleting}>
             취소
           </Button>
           <Button onClick={handleDelete} disabled={isDeleting}>
