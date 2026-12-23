@@ -56,7 +56,7 @@ export default function Room({membership, onLeave}: RoomProps) {
       // 이벤트가 잇달아 와도 앞의 것까지 반영한 상태에서 이어 간다.
       const current = queryClient.getQueryData<RoomState>(queryKey);
       const next = current && applyRoomEvent(current, event);
-      if (next === current) return; // 이미 반영한 이벤트다. 다시 저장하면 동기화 실패 안내가 지워진다.
+      if (next && next === current) return; // 이미 반영한 이벤트다. 다시 저장하면 동기화 실패 안내가 지워진다.
       if (next) queryClient.setQueryData(queryKey, next);
       else void queryClient.invalidateQueries({queryKey});
     },
