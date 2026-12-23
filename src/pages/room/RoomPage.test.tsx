@@ -1,18 +1,25 @@
 import {act, screen, waitFor, within} from '@testing-library/react';
-import {beforeEach, expect, test} from 'vitest';
+import {http, HttpResponse} from 'msw';
+import {toast} from 'sonner';
+import {afterEach, beforeEach, expect, test} from 'vitest';
 import {db} from '@/mocks/db';
-import {dropConnections} from '@/mocks/realtime/stompServer';
-import {addMember, closeRoom, removeMember} from '@/mocks/roomActions';
-import {createMember, findOpenRooms, findWatching} from '@/mocks/rooms';
+import {dropConnections, isSubscribed} from '@/mocks/realtime/stompServer';
+import {addMember, changeRoom, closeRoom, removeMember} from '@/mocks/roomActions';
+import {createMember, findOpenRooms, findWatching, loadRooms, saveRooms} from '@/mocks/rooms';
+import {useRealtimeStore} from '@/stores/realtimeStore';
+import {useRoomStore} from '@/stores/roomStore';
 import {renderApp, signInAs} from '@/test/renderApp';
+import {server} from '@/test/setup';
 
 const findUser = (name: string) => db.users.find(user => user.name === name)!;
 const findRoom = (title: string | null) => findOpenRooms().find(({room}) => room.title === title)!;
 const QUIET_ROOM = '조용히 보는 방';
 const contentPath = () => `/contents/${db.contents[0]!.id}`;
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const members = () => within(screen.getByRole('region', {name: '참여자'}));
 
 beforeEach(() => signInAs('jisu@example.com'));
+afterEach(() => void toast.dismiss()); // 안내는 화면 밖에 저장돼 다음 테스트에도 보인다
 
 async function clickWhenEnabled(user: ReturnType<typeof renderApp>, name: string | RegExp) {
   const button = await screen.findByRole('button', {name});
@@ -129,4 +136,140 @@ test('방에서 로그아웃하면 묻지 않고 방에서 나간다', async () 
   expect(await screen.findByRole('button', {name: '로그인'})).toBeInTheDocument();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(findRoom(QUIET_ROOM).members).toHaveLength(2);
+});
+
+test('나가기가 403으로 거절되면 방에 남아 이유를 알리고, 다시 나갈 수 있다', async () => {
+  const user = await enterQuietRoom();
+  const reject = () => HttpResponse.json({message: '요청을 확인하지 못했습니다.'}, {status: 403});
+  server.use(http.delete('/api/rooms/:roomId/members/me', reject, {once: true}));
+  await user.click(screen.getByRole('button', {name: '나가기'}));
+  expect(await screen.findByText('요청을 확인하지 못했습니다.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', {name: QUIET_ROOM, level: 1})).toBeInTheDocument();
+  expect(findWatching(findUser('지수').id)).toBeDefined();
+
+  await user.click(screen.getByRole('button', {name: '나가기'}));
+  expect(await screen.findByLabelText('검색어를 입력하세요')).toBeInTheDocument();
+  expect(findWatching(findUser('지수').id)).toBeUndefined();
+});
+
+test('방 종료가 403으로 거절되면 종료했다고 알리지 않는다', async () => {
+  const user = await createRoomAsHost();
+  const reject = () => HttpResponse.json({message: '요청을 확인하지 못했습니다.'}, {status: 403});
+  server.use(http.post('/api/rooms/:roomId/close', reject));
+  await user.click(screen.getByRole('button', {name: '방 종료'}));
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: '방 종료'}));
+  expect(await screen.findByText('요청을 확인하지 못했습니다.')).toBeInTheDocument();
+  expect(screen.queryByText('시청룸을 종료했습니다.')).not.toBeInTheDocument();
+  expect(useRoomStore.getState().membership).not.toBeNull();
+});
+
+test.each([404, 409, 410])('이미 끝났거나 해제된 참여(%i)는 나간 것으로 본다', async status => {
+  const user = await enterQuietRoom();
+  server.use(http.delete('/api/rooms/:roomId/members/me', () => new HttpResponse(null, {status})));
+  await user.click(screen.getByRole('button', {name: '나가기'}));
+  expect(await screen.findByLabelText('검색어를 입력하세요')).toBeInTheDocument();
+});
+
+test('나가는 중에 방이 끝나고 나가기 요청이 실패하면 종료를 한 번만 알리고 내보낸다', async () => {
+  const user = await enterQuietRoom();
+  const {id} = findRoom(QUIET_ROOM).room;
+  await waitFor(() => expect(isSubscribed(findUser('지수').id, `/sub/rooms/${id}/events`)).toBe(true));
+  server.use(
+    http.delete('/api/rooms/:roomId/members/me', async () => {
+      await wait(50); // 화면이 나가는 중으로 바뀐 뒤에
+      act(() => void closeRoom(id, 'HOST_CLOSED'));
+      await wait(50); // 종료 이벤트가 응답보다 먼저 도착한다
+      return HttpResponse.json({message: '나가지 못했습니다.'}, {status: 500});
+    }),
+  );
+  await user.click(screen.getByRole('button', {name: '나가기'}));
+  expect(await screen.findByLabelText('검색어를 입력하세요')).toBeInTheDocument();
+  expect(screen.getAllByText('시청룸이 종료됐습니다.')).toHaveLength(1);
+  expect(screen.queryByText('나가지 못했습니다.')).not.toBeInTheDocument();
+});
+
+test('놓친 이벤트를 다시 조회하지 못하면 화면을 둔 채 알리고 다시 시도할 수 있다', async () => {
+  const user = await enterQuietRoom();
+  const {id} = findRoom(QUIET_ROOM).room;
+  await waitFor(() => expect(isSubscribed(findUser('지수').id, `/sub/rooms/${id}/events`)).toBe(true));
+  await act(() => wait(100)); // 구독 직후의 조회를 마친다
+  server.use(http.get('/api/rooms/:roomId', () => new HttpResponse(null, {status: 400})));
+
+  // 이벤트를 보내지 않고 버전만 올려 하나를 놓친 상황을 만든다.
+  saveRooms(loadRooms().map(room => (room.room.id === id ? {...room, version: room.version + 1} : room)));
+  act(() => void addMember(id, createMember(findUser('하린'), 'VIEWER', null)));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('방의 최신 상태를 불러오지 못했습니다.');
+  expect(members().getByText('참여자 3명')).toBeInTheDocument();
+
+  // 이미 반영한 버전의 이벤트가 다시 와도 안내를 지우지 않는다.
+  saveRooms(loadRooms().map(room => (room.room.id === id ? {...room, version: 0} : room)));
+  act(() => void changeRoom(id, 'MEMBERS', room => room.members));
+  expect(screen.getByRole('alert')).toBeInTheDocument();
+  saveRooms(loadRooms().map(room => (room.room.id === id ? {...room, version: 40} : room)));
+
+  server.resetHandlers();
+  await user.click(within(alert).getByRole('button', {name: '다시 시도'}));
+  expect(await members().findByText('참여자 4명')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+/** 입장 요청의 응답을 붙잡아 둔다. 돌려준 함수를 부르면 응답이 도착한다. */
+function holdAdmission() {
+  let release = () => {};
+  const held = new Promise<void>(resolve => (release = resolve));
+  let isRequested = false;
+  let isAnswered = false;
+  server.use(
+    http.post(
+      '/api/rooms/:roomId/members',
+      async () => {
+        const {room, members: roomMembers, ...rest} = findRoom(QUIET_ROOM);
+        isRequested = true;
+        await held;
+        isAnswered = true;
+        const snapshot = {
+          ...rest,
+          room: {...room, displayTitle: QUIET_ROOM, participantCount: 2, hostWaiting: false},
+          members: roomMembers,
+        };
+        return HttpResponse.json({membershipId: 'late', resumed: false, snapshot});
+      },
+      {once: true},
+    ),
+  );
+  return {
+    waitForRequest: () => waitFor(() => expect(isRequested).toBe(true)),
+    release: async () => {
+      release();
+      await waitFor(() => expect(isAnswered).toBe(true));
+      await act(() => wait(50));
+    },
+  };
+}
+
+test('다시 연결된 뒤 늦게 온 이전 연결의 입장 응답은 버린다', async () => {
+  const user = renderApp(contentPath());
+  const admission = holdAdmission();
+  await clickWhenEnabled(user, `${QUIET_ROOM} 입장`);
+  await admission.waitForRequest();
+  const {connectionId} = useRealtimeStore.getState();
+  act(() => dropConnections());
+  await waitFor(() => expect(useRealtimeStore.getState().connectionId).toBeTruthy(), {timeout: 4000});
+  expect(useRealtimeStore.getState().connectionId).not.toBe(connectionId);
+
+  await admission.release();
+  expect(useRoomStore.getState().membership).toBeNull();
+  expect(screen.getByRole('button', {name: `${QUIET_ROOM} 입장`})).toBeInTheDocument();
+});
+
+test('로그아웃한 뒤 늦게 온 입장 응답은 버린다', async () => {
+  const user = renderApp(contentPath());
+  const admission = holdAdmission();
+  await clickWhenEnabled(user, `${QUIET_ROOM} 입장`);
+  await admission.waitForRequest();
+  await user.click(screen.getByText('로그아웃'));
+  await screen.findByRole('button', {name: '로그인'});
+  await admission.release();
+  expect(useRoomStore.getState().membership).toBeNull();
 });

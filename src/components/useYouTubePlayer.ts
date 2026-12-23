@@ -2,6 +2,7 @@ import {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {loadYouTubeApi, type YouTubePlayer} from './youtubeApi';
 
 const ENDED = 0;
+const PLAYING = 1;
 
 /** YouTube 오류 코드의 이유. https://developers.google.com/youtube/iframe_api_reference#onError */
 function describeError(code: number) {
@@ -14,10 +15,12 @@ interface Options {
   videoId: string;
   playerVars: Record<string, string | number>;
   onEnded?: () => void;
+  onPlaying?: () => void;
+  onAutoplayBlocked?: () => void;
 }
 
 /** boxRef를 붙인 요소 안에 플레이어를 만든다. 영상이 바뀌면 key로 컴포넌트를 새로 만든다. */
-export function useYouTubePlayer({videoId, playerVars, onEnded}: Options) {
+export function useYouTubePlayer({videoId, playerVars, onEnded, onPlaying, onAutoplayBlocked}: Options) {
   const boxRef = useRef<HTMLDivElement>(null);
   /** 조작할 준비가 된 플레이어 */
   const [player, setPlayer] = useState<YouTubePlayer>();
@@ -25,7 +28,11 @@ export function useYouTubePlayer({videoId, playerVars, onEnded}: Options) {
   /** 다시 시도해도 재생할 수 없는 영상인지 */
   const [isUnplayable, setIsUnplayable] = useState(false);
   const getPlayerVars = useEffectEvent(() => playerVars);
-  const handleEnded = useEffectEvent(() => onEnded?.());
+  const handleStateChange = useEffectEvent((state: number) => {
+    if (state === ENDED) onEnded?.();
+    if (state === PLAYING) onPlaying?.();
+  });
+  const handleAutoplayBlocked = useEffectEvent(() => onAutoplayBlocked?.());
 
   useEffect(() => {
     const box = boxRef.current!;
@@ -44,7 +51,8 @@ export function useYouTubePlayer({videoId, playerVars, onEnded}: Options) {
           playerVars: getPlayerVars(),
           events: {
             onReady: ({target: ready}) => !isClosed && setPlayer(ready),
-            onStateChange: ({data}) => !isClosed && data === ENDED && handleEnded(),
+            onStateChange: ({data}) => !isClosed && handleStateChange(data),
+            onAutoplayBlocked: () => !isClosed && handleAutoplayBlocked(),
             onError: ({data}) => {
               if (isClosed) return;
               setError(`재생할 수 없는 영상입니다. ${describeError(data)}`);

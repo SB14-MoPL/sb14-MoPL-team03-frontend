@@ -2,7 +2,7 @@ import {useEffect, useEffectEvent, useState} from 'react';
 import type {RoomSnapshot} from '@/apis/rooms';
 import {formatDuration} from '@/components/formatDuration';
 import Button from '@/components/ui/Button';
-import {getPositionMs} from './playback';
+import {getPositionMs, isAtEnd} from './playback';
 import type {SendCommand} from './usePlaybackControl';
 
 const JUMP_MS = 10_000;
@@ -32,7 +32,7 @@ export default function PlaybackControls({state, isHost, isSending, onSend, onEn
   const tick = useEffectEvent(() => {
     const current = Date.now();
     setNow(current);
-    if (getPositionMs(playback, durationMs, current + clockOffsetMs) >= durationMs) onEnded();
+    if (isAtEnd(getPositionMs(playback, durationMs, current + clockOffsetMs), durationMs)) onEnded();
   });
   useEffect(() => {
     if (!isPlaying) return;
@@ -43,7 +43,7 @@ export default function PlaybackControls({state, isHost, isSending, onSend, onEn
   if (!item) return !isHost && <HostOnlyNote />;
 
   const seek = (positionMs: number) =>
-    onSend({action: 'SEEK', positionMs: Math.round(Math.min(Math.max(positionMs, 0), durationMs))});
+    onSend({action: 'SEEK', positionMs: Math.round(Math.min(Math.max(positionMs, 0), durationMs || Infinity))});
   const jump = (offsetMs: number) => seek(getPositionMs(playback, durationMs, Date.now() + clockOffsetMs) + offsetMs);
   const commitDraft = () => {
     if (draft === undefined) return;
@@ -64,7 +64,7 @@ export default function PlaybackControls({state, isHost, isSending, onSend, onEn
           max={durationMs}
           step={1000}
           value={shown}
-          disabled={!isHost || isEnded}
+          disabled={!isHost || isEnded || durationMs === 0}
           onChange={event => setDraft(Number(event.target.value))}
           onPointerUp={commitDraft}
           onKeyUp={commitDraft}

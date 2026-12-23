@@ -1,4 +1,5 @@
 import {act, screen, waitFor, within} from '@testing-library/react';
+import {http, HttpResponse} from 'msw';
 import {beforeEach, expect, test} from 'vitest';
 import {db} from '@/mocks/db';
 import {broadcast, dropConnections, isSubscribed} from '@/mocks/realtime/stompServer';
@@ -12,8 +13,11 @@ import {
   type MockRoom,
   saveRooms,
   toChatMessage,
+  toRoomState,
 } from '@/mocks/rooms';
+import {useRoomStore} from '@/stores/roomStore';
 import {renderApp, signInAs} from '@/test/renderApp';
+import {server} from '@/test/setup';
 
 const RECONNECT = {timeout: 4000};
 const findUser = (name: string) => db.users.find(user => user.name === name)!;
@@ -132,11 +136,82 @@ test('방장은 다시 연결되면 자동으로 돌아가고, 멈춰 있던 영
 });
 
 test('방장이 30초가 지나 돌아오면 종료된 방이라고 알린다', async () => {
-  await open('만들기');
+  const user = await open('만들기');
   const {id} = findWatching(findUser('지수').id)!.room.room;
   act(() => dropConnections());
   await screen.findByRole('heading', {name: '시청룸으로 돌아가는 중입니다'});
   await expire(id);
   expect(await screen.findByRole('dialog', {name: '종료된 시청룸입니다'}, RECONNECT)).toBeInTheDocument();
   expect(findOpenRooms().some(({room}) => room.id === id)).toBe(false);
+  expect(screen.queryByText('시청룸으로 돌아가는 중입니다')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', {name: '닫기'}));
+  expect(screen.getByRole('heading', {name: '시청룸에 들어가 있지 않습니다'})).toBeInTheDocument();
+});
+
+test('방장이 방을 끝낸 뒤 뒤로 가도 자동으로 입장하지 않는다', async () => {
+  const user = await open('만들기');
+  await user.click(screen.getByRole('button', {name: '방 종료'}));
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: '방 종료'}));
+  await screen.findByLabelText('검색어를 입력하세요');
+  let enterCount = 0;
+  server.use(http.post('/api/rooms/:roomId/members', () => void (enterCount += 1)));
+
+  await act(() => user.router.navigate(-1));
+  expect(await screen.findByRole('heading', {name: '시청룸에 들어가 있지 않습니다'})).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', {name: '입장'})).toBeEnabled());
+  await act(() => new Promise(resolve => setTimeout(resolve, 100)));
+  expect(enterCount).toBe(0);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('자동으로 돌아간 뒤 도착한 이전 연결의 입장 응답은 새 참여를 덮지 않고, 방문 기록도 늘지 않는다', async () => {
+  const user = await open('만들기');
+  const {id} = findWatching(findUser('지수').id)!.room.room;
+  let releaseA = () => {};
+  const heldA = new Promise<void>(resolve => (releaseA = resolve));
+  let enterCount = 0;
+  let isAnsweredA = false;
+  server.use(
+    // 첫 복귀 A는 서버에서 성공했지만 응답만 늦는다. 두 번째 복귀 B는 바로 응답한다.
+    http.post('/api/rooms/:roomId/members', async ({request}) => {
+      enterCount += 1;
+      const {connectionId} = (await request.json()) as {connectionId: string};
+      const isA = enterCount === 1;
+      const {room, host} = returnHost(id, connectionId);
+      const body = {membershipId: host.membershipId, resumed: true, snapshot: toRoomState(room)};
+      if (isA) {
+        await heldA;
+        isAnsweredA = true;
+      }
+      return HttpResponse.json(body);
+    }),
+  );
+  act(() => dropConnections());
+  await waitFor(() => expect(enterCount).toBe(1), RECONNECT);
+  act(() => dropConnections());
+  await waitFor(() => expect(enterCount).toBe(2), RECONNECT);
+  await screen.findByRole('log', {name: '채팅 내용'});
+  const {membership} = useRoomStore.getState();
+
+  releaseA();
+  await waitFor(() => expect(isAnsweredA).toBe(true));
+  await act(() => new Promise(resolve => setTimeout(resolve, 100)));
+  expect(useRoomStore.getState().membership).toBe(membership);
+  expect(screen.getByRole('log', {name: '채팅 내용'})).toBeInTheDocument();
+  expect(enterCount).toBe(2);
+
+  // 방에 들어온 기록이 하나뿐이면 뒤로 갈 때 방을 나갈지 묻는다.
+  await act(() => user.router.navigate(-1));
+  expect(await screen.findByRole('dialog', {name: '시청룸을 종료할까요?'})).toBeInTheDocument();
+}, 15_000);
+
+test('복귀 요청이 실패하면 돌아가는 중이라고 하지 않고, 직접 다시 입장할 수 있다', async () => {
+  const user = await open('만들기');
+  server.use(http.post('/api/rooms/:roomId/members', () => new HttpResponse(null, {status: 500}), {once: true}));
+  act(() => dropConnections());
+  await user.click(await screen.findByRole('button', {name: '닫기'}, RECONNECT));
+  expect(screen.getByRole('heading', {name: '시청룸에 들어가 있지 않습니다'})).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', {name: '입장'}));
+  expect(await screen.findByRole('log', {name: '채팅 내용'})).toBeInTheDocument();
 });
