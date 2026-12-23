@@ -1,17 +1,12 @@
 import {http, HttpResponse} from 'msw';
-import type {
-  CursorResponsePlaylistCard,
-  PlaylistCard,
-  UserProfileDto,
-  UserSummary,
-  UserUpdateRequest,
-} from '@/apis/types';
+import type {CursorResponsePlaylistCard, PlaylistCard, UserProfileDto, UserUpdateRequest} from '@/apis/types';
 import {toContentDto, toUserDto} from '../convert';
 import {db, saveDb} from '../db';
 import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
+import {findWatching, toUserSummary} from '../rooms';
 import type {MockUser} from '../seed';
 
-// 플레이리스트와 시청룸의 Mock이 생기면 아래 두 목록은 그 데이터로 바꾼다.
+// 플레이리스트의 Mock이 생기면 아래 목록은 그 데이터로 바꾼다.
 
 // [작품 번호, 작성자 번호, 제목, 영상 수, 좋아요 수, 구독한 회원 번호]
 const PLAYLISTS: [number, number, string, number, number, number[]][] = [
@@ -25,17 +20,9 @@ const PLAYLISTS: [number, number, string, number, number, number[]][] = [
   [4, 1, '야식 만들기', 3, 1, []],
   [5, 1, '마라톤 준비 운동', 2, 0, []],
 ];
-// 시청룸에 있는 회원. [회원 번호, 작품 번호]
-const WATCHING: [number, number][] = [
-  [2, 0],
-  [3, 0],
-  [4, 4],
-];
 
 const mockId = (kind: string, index: number) => `0000000${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`;
 const THUMBNAIL_URL = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#34343d"/><path d="M68 30l28 15-28 15z" fill="#ccccd6"/></svg>')}`;
-
-const toUserSummary = ({id, name, profileImageUrl}: MockUser): UserSummary => ({userId: id, name, profileImageUrl});
 
 function findPlaylists(userId: string, relation: string | null, requester: MockUser): PlaylistCard[] {
   return PLAYLISTS.flatMap(([content, owner, title, videoCount, likeCount, subscribers], i) => {
@@ -68,18 +55,17 @@ function findPlaylists(userId: string, relation: string | null, requester: MockU
   });
 }
 
-function findWatching(user: MockUser): UserProfileDto['watching'] {
-  const index = WATCHING.findIndex(([watcher]) => db.users[watcher]!.id === user.id);
-  if (index === -1) return null;
-  const {id, type, title, description, thumbnailUrl, tags, averageRating, reviewCount} = toContentDto(
-    db.contents[WATCHING[index]![1]]!,
-  );
+function toWatchingSession(user: MockUser): UserProfileDto['watching'] {
+  const found = findWatching(user.id);
+  const mockContent = found && db.contents.find(({id}) => id === found.room.room.contentId);
+  if (!mockContent) return null;
+  const {id, type, title, description, thumbnailUrl, tags, averageRating, reviewCount} = toContentDto(mockContent);
   return {
-    id: mockId('b', index + 1),
-    createdAt: new Date(Date.UTC(2026, 11, 23)).toISOString(),
+    id: found.member.membershipId,
+    createdAt: found.member.joinedAt,
     watcher: toUserSummary(user),
     content: {id, type, title, description, thumbnailUrl, tags, averageRating, reviewCount},
-    roomId: mockId('c', WATCHING[index]![1] + 1),
+    roomId: found.room.room.id,
   };
 }
 
@@ -96,7 +82,7 @@ function toUserProfileDto(user: MockUser, requester: MockUser): UserProfileDto {
     followingCount: db.follows.filter(follow => follow.followerId === id).length,
     playlistCount: findPlaylists(id, 'OWNED', requester).length,
     myFollowId: db.follows.find(follow => follow.followerId === requester.id && follow.followeeId === id)?.id ?? null,
-    watching: findWatching(user),
+    watching: toWatchingSession(user),
   };
 }
 

@@ -7,6 +7,7 @@ import {contentHandlers} from './contents';
 import {followHandlers} from './follows';
 import {profileHandlers} from './profiles';
 import {reviewHandlers} from './reviews';
+import {roomHandlers} from './rooms';
 import {userHandlers} from './users';
 
 export const handlers = [
@@ -23,6 +24,7 @@ export const handlers = [
   ...followHandlers,
   ...contentHandlers,
   ...reviewHandlers,
+  ...roomHandlers,
   ...eventStreamHandlers,
   ...stompHandlers,
 

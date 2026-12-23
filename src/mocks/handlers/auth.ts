@@ -3,6 +3,7 @@ import type {JwtDto} from '@/apis/types';
 import {toUserDto} from '../convert';
 import {db, saveDb} from '../db';
 import {fail, unauthorized} from '../respond';
+import {leaveOnSignOut} from '../roomActions';
 import type {MockUser} from '../seed';
 
 function startSession(user: MockUser) {
@@ -33,6 +34,7 @@ export const authHandlers = [
   }),
 
   http.post('/api/auth/sign-out', () => {
+    if (db.session) leaveOnSignOut(db.session.userId);
     db.session = null;
     saveDb();
     return new HttpResponse(null, {status: 204});

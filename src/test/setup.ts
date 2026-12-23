@@ -32,6 +32,7 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   resetDb();
+  localStorage.clear(); // 시청룸 Mock
   useAuthStore.setState(useAuthStore.getInitialState());
 });
 afterAll(() => server.close());
