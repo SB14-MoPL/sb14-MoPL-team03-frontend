@@ -9,6 +9,7 @@ import SignInPage from '@/pages/auth/SignInPage';
 import SignUpPage from '@/pages/auth/SignUpPage';
 import ContentDetailPage from '@/pages/content-detail/ContentDetailPage';
 import ContentsPage from '@/pages/contents/ContentsPage';
+import PlaylistsPage from '@/pages/playlists/PlaylistsPage';
 
 export default function App() {
   return (
@@ -30,7 +31,7 @@ export default function App() {
             <Route path='/' element={<Navigate to='/contents' replace />} />
             <Route path='/contents' element={<ContentsPage />} />
             <Route path='/contents/:contentId' element={<ContentDetailPage />} />
-            <Route path='/playlists' element={<ComingSoonPage title='플레이리스트' />} />
+            <Route path='/playlists' element={<PlaylistsPage />} />
             <Route path='/playlists/:playlistId' element={<ComingSoonPage title='플레이리스트 상세' />} />
             <Route path='/rooms/:roomId' element={<ComingSoonPage title='시청룸' />} />
             <Route path='/profiles/:userId' element={<ComingSoonPage title='프로필' />} />
