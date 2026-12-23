@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.woff2 binary
+src/apis/generated/** linguist-generated
+openapi/openapi.json linguist-generated

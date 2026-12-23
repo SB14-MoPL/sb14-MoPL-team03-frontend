@@ -1,0 +1,7 @@
+dist
+package-lock.json
+src/apis/generated
+openapi/source
+openapi/openapi.json
+docs/wireframe
+*.md
