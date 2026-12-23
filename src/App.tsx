@@ -9,8 +9,10 @@ import SignInPage from '@/pages/auth/SignInPage';
 import SignUpPage from '@/pages/auth/SignUpPage';
 import ContentDetailPage from '@/pages/content-detail/ContentDetailPage';
 import ContentsPage from '@/pages/contents/ContentsPage';
+import {useRealtimeConnection} from '@/realtime/hooks';
 
 export default function App() {
+  useRealtimeConnection();
   return (
     <>
       <Routes>
