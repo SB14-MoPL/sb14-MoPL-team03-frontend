@@ -12,13 +12,15 @@ const FILTERS: {value: ContentType | undefined; label: string}[] = [
 interface ContentTypeFilterProps {
   value: ContentType | undefined;
   onChange: (type: ContentType | undefined) => void;
+  /** '전체'도 고를 수 있는지 */
+  hasAll?: boolean;
 }
 
 /** 작품 유형으로 목록을 거르는 버튼 묶음 */
-export default function ContentTypeFilter({value: selected, onChange}: ContentTypeFilterProps) {
+export default function ContentTypeFilter({value: selected, onChange, hasAll = true}: ContentTypeFilterProps) {
   return (
     <div role='group' aria-label='작품 유형' className='flex items-center gap-2'>
-      {FILTERS.map(({value, label}) => (
+      {FILTERS.filter(({value}) => hasAll || value).map(({value, label}) => (
         <button
           key={label}
           type='button'
