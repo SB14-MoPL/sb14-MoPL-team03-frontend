@@ -14,6 +14,8 @@ interface AuthState {
   setSession: (jwt: JwtDto) => void;
   /** 토큰을 재발급받았다. 같은 회원이면 세션이 이어진다. */
   renewSession: (jwt: JwtDto) => void;
+  /** 내 이름이나 사진을 바꿨다. */
+  updateUser: (user: UserDto) => void;
   clearSession: () => void;
 }
 
@@ -32,5 +34,6 @@ export const useAuthStore = create<AuthState>(set => ({
       ...signedIn(jwt),
       sessionId: user?.id === jwt.userDto.id ? sessionId : sessionId + 1,
     })),
+  updateUser: user => set({user}),
   clearSession: () => set(({sessionId}) => ({...GUEST, sessionId: sessionId + 1})),
 }));
