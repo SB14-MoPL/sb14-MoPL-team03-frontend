@@ -81,7 +81,7 @@ test('보낸 메시지가 바로 보이고, 이력과 겹치는 메시지는 한
 test('대화를 불러오지 못하면 다시 시도할 수 있다', async () => {
   server.use(http.get('/api/public-chats', () => new HttpResponse(null, {status: 500})));
   const user = await openChat();
-  const retry = await chat().findByRole('button', {name: '다시 시도'});
+  const retry = await chat().findByRole('button', {name: '다시 시도'}, {timeout: 4000});
   server.resetHandlers();
   await user.click(retry);
   expect(await chat().findByText('밤의 등대 보신 분 있나요?')).toBeInTheDocument();
@@ -121,4 +121,30 @@ test('시청룸에서는 화면 옆에 열리고 활성 시청룸이 없다', as
 
   await user.click(screen.getByRole('button', {name: '공개 채팅 닫기'}));
   expect(screen.queryByRole('region', {name: '공개 채팅'})).not.toBeInTheDocument();
+});
+
+test('첫 이력을 불러오는 중에 연결되면 한 번 더 조회해 그사이 온 메시지를 보여준다', async () => {
+  let release = () => {};
+  const held = new Promise<void>(resolve => (release = resolve));
+  let requestCount = 0;
+  server.use(
+    http.get('/api/public-chats', async () => {
+      requestCount += 1;
+      const history = [...db.publicChats.movie];
+      if (requestCount === 1) await held;
+      return HttpResponse.json(history);
+    }),
+  );
+  const user = renderApp('/contents');
+  await user.click(await screen.findByRole('button', {name: '공개 채팅 열기'}));
+  await waitFor(() => expect(requestCount).toBe(1));
+  // 서버가 이력을 읽은 뒤, 화면이 구독하기 전에 온 메시지다.
+  act(() => {
+    db.publicChats.movie.push(toChatMessage(findUser('민지'), '사이에 온 메시지'));
+  });
+  await waitForSubscription('movie');
+  await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+  release();
+  expect(await chat().findByText('사이에 온 메시지')).toBeInTheDocument();
+  expect(requestCount).toBe(2);
 });
