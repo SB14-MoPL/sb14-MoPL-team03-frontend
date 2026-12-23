@@ -56,6 +56,16 @@ export const getClockOffset = ({serverTime}: Playback) => Date.parse(serverTime)
 
 const toSnapshot = (state: RoomState): RoomSnapshot => ({...state, clockOffsetMs: getClockOffset(state.playback)});
 
+/**
+ * 조회하는 사이 이벤트로 더 새로워졌으면 늦게 온 응답을 버린다.
+ * 시계 차이는 응답이 늦을수록 실제보다 작게 나오므로 가장 큰 값을 남긴다.
+ */
+export function mergeSnapshot(previous: RoomSnapshot, next: RoomSnapshot): RoomSnapshot {
+  const latest = next.version > previous.version ? next : previous;
+  const clockOffsetMs = Math.max(previous.clockOffsetMs, next.clockOffsetMs);
+  return latest.clockOffsetMs === clockOffsetMs ? latest : {...latest, clockOffsetMs};
+}
+
 /** 처음 값은 입장 응답으로 채우고, 이후는 방 이벤트로 고친다. */
 export function useRoomState(membership: Membership) {
   return useQuery({
@@ -70,9 +80,8 @@ export function useRoomState(membership: Membership) {
         ).data,
       ),
     staleTime: Infinity,
-    // 조회하는 사이 이벤트로 더 새로워졌으면 늦게 온 응답을 버린다.
     structuralSharing: (previous, next) =>
-      previous && (previous as RoomState).version > (next as RoomState).version ? previous : next,
+      previous ? mergeSnapshot(previous as RoomSnapshot, next as RoomSnapshot) : next,
   });
 }
 
