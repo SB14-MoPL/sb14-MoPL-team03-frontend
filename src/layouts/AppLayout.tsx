@@ -6,6 +6,7 @@ import {toast} from 'sonner';
 import logoIcon from '@/assets/icons/logo.svg';
 import menuIcon from '@/assets/icons/menu.svg';
 import plusIcon from '@/assets/icons/plus.svg';
+import {useConversationUpdates} from '@/apis/conversations';
 import {useAuthStore} from '@/stores/authStore';
 import NavMenu from './NavMenu';
 import NotificationPanel from './NotificationPanel';
@@ -17,6 +18,7 @@ const showComingSoon = () => toast('준비 중인 기능입니다.');
 /** 로그인한 뒤 모든 화면이 함께 쓰는 헤더와 메뉴. 좁은 화면에서는 메뉴를 서랍으로 연다. */
 export default function AppLayout() {
   const user = useAuthStore(state => state.user);
+  useConversationUpdates();
   const [isFolded, setIsFolded] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
