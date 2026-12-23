@@ -12,7 +12,7 @@
 | [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (관련 플레이리스트 제외) |
 | [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 완료 |
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 일부 (반응, 댓글, 구독 제외) |
-| [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 일부 (채팅과 방장 재접속 제외) |
+| [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 완료 |
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 완료 |
 | [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
 | [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 준비 중 |
@@ -85,14 +85,15 @@
 ## 시청룸
 
 - 코드: `src/pages/room`. 만들기와 입장 거절 안내는 `src/components`에 있습니다.
-- API: `GET /api/rooms/{roomId}`, `POST /api/rooms/{roomId}/members`, `DELETE /api/rooms/{roomId}/members/me`, `POST /api/rooms/{roomId}/close`, `PUT /api/rooms/{roomId}/queue`, `POST`·`DELETE /api/rooms/{roomId}/queue/items`, `GET /api/contents/{contentId}/playlists?view=ROOM`, WebSocket `/pub/rooms/{roomId}/playback`, `/sub/rooms/{roomId}/events`
-- 상태: 입장 전, 불러오는 중, 방 화면, 나가기·종료 확인, 오류
+- API: `GET /api/rooms/{roomId}`, `POST /api/rooms/{roomId}/members`, `DELETE /api/rooms/{roomId}/members/me`, `POST /api/rooms/{roomId}/close`, `PUT /api/rooms/{roomId}/queue`, `POST`·`DELETE /api/rooms/{roomId}/queue/items`, `GET /api/contents/{contentId}/playlists?view=ROOM`, WebSocket `/pub/rooms/{roomId}/playback`, `/sub/rooms/{roomId}/events`, `/pub`·`/sub/rooms/{roomId}/chat`
+- 상태: 입장 전, 불러오는 중, 방 화면, 방장 재접속 대기, 나가기·종료 확인, 오류
 - 이 창의 참여 정보는 `src/stores/roomStore.ts`에, 방 상태는 Query 캐시에 있습니다. 이벤트는 `roomEvents.ts`가 버전 순서대로 반영하고, 버전이 비면 방 상태를 다시 조회합니다.
-- 새로고침하거나 연결이 끊기면 퇴장되고, 같은 주소에서 직접 다시 입장합니다.
+- 새로고침하거나 연결이 끊기면 참여자는 퇴장되고, 같은 주소에서 직접 다시 입장합니다. 방장은 자동으로 돌아옵니다. 창을 닫았다면 30초 안에 같은 방에 입장하면 됩니다.
+- 방장의 연결이 끊기면 영상을 멈추고 남은 시간을 보여줍니다. 30초 안에 돌아오면 끊긴 위치부터 이어지고, 돌아오지 않으면 방이 끝납니다.
+- 채팅은 저장하지 않아 입장한 뒤의 메시지만 보입니다. 입장과 퇴장 안내는 참여자 목록이 바뀐 것을 보고 화면에서 만듭니다.
 - 다른 화면으로 가려면 나갈지 먼저 묻습니다. 로그아웃은 묻지 않습니다.
 - 재생 조작은 방장만 하고, 방장의 플레이어도 서버가 보낸 상태를 따릅니다. 현재 위치는 `playback.ts`가 서버 시각으로 계산하고, 5초마다 확인해 3초 넘게 어긋나면 맞춥니다.
 - 영상이 끝나면 방장의 화면이 `ENDED`를 보냅니다.
-- 남은 일: 채팅, 방장 재접속
 
 ## 프로필
 
