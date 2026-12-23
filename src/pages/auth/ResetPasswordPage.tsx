@@ -31,6 +31,8 @@ export default function ResetPasswordPage() {
   const [password, setPassword] = useState('');
   const [inputError, setInputError] = useState('');
 
+  const isWaiting = wait.seconds > 0 && email.trim().toLowerCase() === waitingEmail.toLowerCase();
+
   const requestPassword = (target: string, onSent: () => void) => {
     setInputError('');
     signIn.reset();
@@ -43,8 +45,10 @@ export default function ResetPasswordPage() {
           onSent();
         },
         onError: error => {
+          const retryAfterSeconds = getRetryAfterSeconds(error);
+          if (retryAfterSeconds === 0) return;
           setWaitingEmail(target);
-          wait.start(getRetryAfterSeconds(error));
+          wait.start(retryAfterSeconds);
         },
       },
     );
@@ -138,14 +142,15 @@ export default function ResetPasswordPage() {
             value={email}
             onChange={event => setEmail(event.target.value)}
           />
-          {errorText}
-          {!message && isLimited && wait.seconds > 0 && email.trim() === waitingEmail && (
+          {isWaiting ? (
             <p role='alert' className='px-1 text-body3-m-150 text-pink-400'>
               임시 비밀번호는 3분에 한 번만 받을 수 있습니다. <RemainingTime seconds={wait.seconds} /> 뒤에 다시 요청해
               주세요.
             </p>
+          ) : (
+            errorText
           )}
-          <Button type='submit' size='lg' disabled={resetPassword.isPending} className='mt-2.5'>
+          <Button type='submit' size='lg' disabled={isWaiting || resetPassword.isPending} className='mt-2.5'>
             비밀번호 초기화
           </Button>
           {backLink}
