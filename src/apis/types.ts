@@ -16,7 +16,15 @@ export type ReviewDto = Schemas['ReviewDto'];
 export type ReviewCreateRequest = Schemas['ReviewCreateRequest'];
 export type ReviewUpdateRequest = Schemas['ReviewUpdateRequest'];
 export type CursorResponseReviewDto = Schemas['CursorResponseReviewDto'];
+export type VideoDto = Schemas['Video'];
+export type PlaylistDto = Schemas['PlaylistDto'];
 export type PlaylistCardDto = Schemas['PlaylistCard'];
+export type PlaylistGroupDto = Schemas['Group'];
+export type PlaylistCreateRequest = Schemas['PlaylistCreateRequest'];
+export type CursorResponsePlaylistCard = Schemas['CursorResponsePlaylistCard'];
+export type CursorResponseGroup = Schemas['CursorResponseGroup'];
 
 export type FindContentsQuery = paths['/api/contents']['get']['parameters']['query'];
 export type FindReviewsQuery = paths['/api/reviews']['get']['parameters']['query'];
+export type FindPlaylistsQuery = paths['/api/playlists']['get']['parameters']['query'];
+export type FindContentPlaylistsQuery = paths['/api/contents/{contentId}/playlists']['get']['parameters']['query'];

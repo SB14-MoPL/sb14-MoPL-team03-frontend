@@ -1,4 +1,5 @@
 import type {ContentType, UserDto} from '@/apis/types';
+import {createPlaylists} from './playlistSeed';
 
 // Mock 데이터의 처음 값. 와이어프레임의 예시와 같은 작품과 회원을 쓴다.
 
@@ -24,8 +25,9 @@ export interface MockReview {
 }
 
 /** 실행할 때마다 같은 ID가 나오도록 번호로 UUID를 만든다. */
-const seedId = (kind: number, index: number) => `0000000${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`;
-const hoursAgo = (hours: number) => new Date(Date.UTC(2026, 11, 23) - hours * 3_600_000).toISOString();
+export const seedId = (kind: number, index: number) =>
+  `0000000${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`;
+export const hoursAgo = (hours: number) => new Date(Date.UTC(2026, 11, 23) - hours * 3_600_000).toISOString();
 
 const USERS = [
   ['지수', 'jisu@example.com'],
@@ -134,5 +136,6 @@ export function createSeed() {
     createdAt: hoursAgo(i + 1),
     updatedAt: hoursAgo(i + 1),
   }));
-  return {users, contents, reviews, session: null as {userId: string; accessToken: string} | null};
+  const playlists = createPlaylists(users, contents);
+  return {users, contents, reviews, playlists, session: null as {userId: string; accessToken: string} | null};
 }
