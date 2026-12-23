@@ -20,6 +20,8 @@ npm run dev     # http://localhost:5173
 | 일반 회원 | `jisu@example.com` | `password123` |
 | 관리자 | `admin@example.com` | `password123` |
 
+비밀번호를 초기화하면 메일 대신 임시 비밀번호 `temp-1234`를 씁니다.
+
 Mock 데이터는 브라우저 탭에 저장됩니다. 처음 상태로 돌리려면 탭을 새로 엽니다.
 
 ### 백엔드에 연결
@@ -31,7 +33,7 @@ cp .env.example .env    # VITE_USE_MOCK=false 로 변경
 npm run dev
 ```
 
-`/api` 요청은 Vite proxy가 백엔드로 넘기므로 CORS 설정이 필요 없습니다.
+`/api` 요청과 `/ws` WebSocket은 Vite proxy가 백엔드로 넘기므로 CORS 설정이 필요 없습니다.
 
 ## 명령
 

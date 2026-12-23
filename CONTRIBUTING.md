@@ -49,7 +49,8 @@ npm run lint && npm run typecheck && npm test && npm run build
 ## 이슈 규칙
 
 - 제목 형식: `[Feat] 회원가입`, `[Fix] ...`, `[Chore] ...`
-- 라벨: 유형(`feat` `fix` `refactor` `test` `docs` `chore` `style` `infra`)
+- 이슈를 만들 때 유형에 맞는 양식을 고릅니다. 라벨은 양식이 붙입니다.
+- 라벨: 유형(`feat` `fix` `bug` `refactor` `test` `docs` `chore` `style` `infra` `adr`)
 
 ## 코드 규칙
 

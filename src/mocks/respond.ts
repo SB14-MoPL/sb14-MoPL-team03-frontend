@@ -13,9 +13,12 @@ export const forbidden = () => fail(403, 'AccessDeniedException', '접근 권한
 export const notFound = () => fail(404, 'MoplException', '요청한 리소스를 찾을 수 없습니다.');
 
 /** 요청의 액세스 토큰으로 로그인한 회원을 찾는다. */
-export function findRequester(request: Request) {
+export const findRequester = (request: Request) => findUserByToken(request.headers.get('Authorization'));
+
+/** authorization은 'Bearer 토큰' 형식이다. */
+export function findUserByToken(authorization: string | null | undefined) {
   const {session} = db;
-  if (!session || request.headers.get('Authorization') !== `Bearer ${session.accessToken}`) return undefined;
+  if (!session || authorization !== `Bearer ${session.accessToken}`) return undefined;
   return db.users.find(user => user.id === session.userId);
 }
 

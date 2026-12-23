@@ -13,13 +13,14 @@ const SOCIAL_BUTTON =
 const showComingSoon = () => toast('준비 중인 기능입니다.');
 
 export default function SignInPage() {
-  const {mutate: signIn, isPending, error} = useSignIn();
+  const {mutate: signIn, isPending, error, reset} = useSignIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [inputError, setInputError] = useState('');
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    reset(); // 입력 오류를 지웠을 때 이전 서버 오류가 다시 보이지 않게 지운다
     if (!email.trim()) return setInputError('이메일을 입력해주세요');
     if (!password) return setInputError('비밀번호를 입력해주세요');
     setInputError('');
@@ -33,7 +34,7 @@ export default function SignInPage() {
     <>
       <h1 className='text-center text-header1-sb text-gray-100'>모두의 플리에 로그인하세요</h1>
       <div>
-        <form onSubmit={handleSubmit} noValidate className='flex flex-col gap-5'>
+        <form onSubmit={handleSubmit} onChange={() => setInputError('')} noValidate className='flex flex-col gap-5'>
           <TextField
             label='이메일'
             type='email'

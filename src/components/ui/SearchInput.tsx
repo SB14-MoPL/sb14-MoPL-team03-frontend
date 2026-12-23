@@ -16,7 +16,7 @@ export default function SearchInput({label, onSearch}: SearchInputProps) {
   }, [text, onSearch]);
 
   return (
-    <div className='relative w-full md:w-[331px]'>
+    <div className='relative w-full max-w-full md:w-[331px]'>
       <input
         value={text}
         onChange={event => setText(event.target.value)}

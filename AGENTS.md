@@ -14,7 +14,8 @@
 | `src/components` | 여러 화면이 쓰는 서비스 전용 부품 |
 | `src/apis` | API 요청과 TanStack Query 훅. 영역마다 파일 하나입니다. |
 | `src/apis/generated` | 명세에서 만든 타입. 직접 고치지 않습니다. |
-| `src/stores` | Zustand. 지금은 로그인 상태만 있습니다. |
+| `src/realtime` | WebSocket(STOMP)과 SSE 연결. 쓰는 법은 [docs/realtime.md](./docs/realtime.md)에 있습니다. |
+| `src/stores` | Zustand. 로그인 상태와 실시간 연결 상태가 있습니다. |
 | `src/mocks` | MSW Mock 서버와 데이터 |
 | `openapi` | API 명세 초안과 변환 스크립트 |
 
@@ -38,7 +39,7 @@
 
 1. [docs/screens](./docs/screens/README.md)에서 라우트와 쓰는 API를 확인합니다.
 2. `src/apis`에 훅을, `src/mocks/handlers`에 Mock을 더합니다.
-3. `src/pages`에 화면을 만들고 `src/App.tsx`의 `ComingSoonPage`를 바꿉니다.
+3. `src/pages`에 화면을 만들고 `src/App.tsx`에 라우트를 더합니다.
 4. 핵심 동작을 테스트합니다. `src/test/renderApp.tsx`로 앱을 띄우고 화면에 보이는 것으로 확인합니다.
 5. `docs/screens`의 구현 여부를 고칩니다.
 

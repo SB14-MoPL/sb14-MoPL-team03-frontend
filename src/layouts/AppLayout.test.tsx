@@ -41,3 +41,14 @@ test('Mock에 없는 API는 이름을 알려 주는 오류로 실패한다', asy
     response: {status: 501, data: {message: 'Mock에 없는 API입니다: GET /api/unknown'}},
   });
 });
+
+test('화면을 옮기면 맨 위에서 시작한다', async () => {
+  signInAs('jisu@example.com');
+  const user = renderApp('/contents');
+  await screen.findByRole('heading', {name: '콘텐츠 같이 보기'});
+  const main = screen.getByRole('main');
+  main.scrollTop = 500;
+  await user.click(screen.getByRole('link', {name: '플레이리스트'}));
+  await screen.findByRole('heading', {name: '플레이리스트', level: 1});
+  expect(main.scrollTop).toBe(0);
+});
