@@ -51,6 +51,7 @@ export const roomChannels = [
 ```
 
 - `broadcast`와 `broadcastServerEvent`는 다른 탭에도 보냅니다. 탭 두 개를 열어 서로 다른 회원으로 로그인하면 주고받는 것을 볼 수 있습니다.
+- 회원에게 알림을 보내는 Mock은 `src/mocks/notify.ts`의 `notify`를 씁니다.
 - Mock 데이터는 탭마다 따로입니다. 다른 탭의 데이터도 바꿔야 하면 `inAllTabs`로 만든 함수에서 바꿉니다.
 - 새 탭은 주소를 직접 입력해서 엽니다. 탭을 복제하면 로그인 상태도 복사됩니다.
 
@@ -59,5 +60,6 @@ export const roomChannels = [
 ```js
 moplMock.disconnect(); // 이 탭의 연결을 끊어 재연결을 확인한다
 moplMock.broadcast({destination: '/sub/...', body: {}});
+moplMock.notify({userId: '...', kind: 'FOLLOW', title: '새 팔로워', content: '...'}); // 알림을 남기고 SSE로 보낸다
 moplMock.sendServerEvent({userId: '...', event: 'notifications', data: {}});
 ```

@@ -16,7 +16,7 @@
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 준비 중 |
 | [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
 | [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 준비 중 |
-| [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (알림, 공개 채팅 제외) |
+| [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (공개 채팅 제외) |
 
 `/`는 `/contents`로 보냅니다. 로그인하지 않고 회원 화면을 열면 `/sign-in`으로, 관리자가 아닌데 관리자 화면을 열면 `/contents`로 보냅니다.
 
@@ -86,6 +86,8 @@
 ## 공통 헤더와 메뉴
 
 - 코드: `src/layouts`
-- API: `POST /api/auth/sign-out`
+- API: `POST /api/auth/sign-out`, `GET /api/notifications`, `POST /api/notifications/read-all`, `GET /api/sse`
+- 알림함 상태: 불러오는 중, 목록, 이어서 불러오는 중, 결과 없음, 오류
+- 알림함을 열면 목록을 다시 불러와 거기까지 읽음으로 바꿉니다. 연 뒤에 온 알림은 다시 열 때까지 안 읽음으로 남습니다. 알림은 눌러도 이동하지 않습니다.
 - 좁은 화면에서는 왼쪽 메뉴를 서랍으로 엽니다. 와이어프레임에는 모바일 화면이 없어 따로 정한 모양입니다.
-- 남은 일: 알림함(`GET /api/notifications`, `POST /api/notifications/read-all`, `GET /api/sse`), 공개 채팅(`GET /api/public-chats`, `GET /api/rooms`, WebSocket)
+- 남은 일: 공개 채팅(`GET /api/public-chats`, `GET /api/rooms`, WebSocket)
