@@ -1,4 +1,4 @@
-import type {ContentType, UserDto} from '@/apis/types';
+import type {ContentType, NotificationDto, UserDto} from '@/apis/types';
 
 // Mock 데이터의 처음 값. 와이어프레임의 예시와 같은 작품과 회원을 쓴다.
 
@@ -96,6 +96,20 @@ const REVIEWS: [number, number, number, string][] = [
   [3, 4, 3, '풍경이 좋습니다.'],
 ];
 
+// 지수가 받은 알림. 앞의 세 개는 안 읽었다.
+const NOTIFICATIONS: [NotificationDto['kind'], string, string][] = [
+  ['FOLLOW', '새 팔로워', '민지님이 팔로우했습니다.'],
+  ['ROOM', '시청룸 개설', '서연님이 "등대 같이 봐요"를 열었습니다.'],
+  ['PLAYLIST', '새 플레이리스트', '현우님이 "촬영지 여행"을 만들었습니다.'],
+  ['SUBSCRIBE', '새 구독', '도윤님이 "등대 다시 보기"를 구독했습니다.'],
+  ['VIDEO', '영상 추가', '구독한 "배경 음악만"에 영상이 추가됐습니다.'],
+  ...Array.from({length: 20}, (_, i): [NotificationDto['kind'], string, string] => [
+    'ROOM',
+    '시청룸 개설',
+    `서연님이 "함께 보는 밤 ${20 - i}회"를 열었습니다.`,
+  ]),
+];
+
 /** 외부 이미지 없이 쓰는 포스터. 와이어프레임처럼 색과 제목만 그린다. */
 function posterUrl(title: string, hue: number) {
   const words = title.split(' ');
@@ -134,5 +148,22 @@ export function createSeed() {
     createdAt: hoursAgo(i + 1),
     updatedAt: hoursAgo(i + 1),
   }));
-  return {users, contents, reviews, session: null as {userId: string; accessToken: string} | null};
+  const notifications: NotificationDto[] = NOTIFICATIONS.map(([kind, title, content], i) => {
+    const isRead = i >= 3;
+    return {
+      id: seedId(4, i + 1),
+      receiverId: users[0]!.id,
+      eventId: seedId(5, i + 1),
+      kind,
+      title,
+      content,
+      conversationId: null,
+      createdAt: hoursAgo(i * 3 + 1),
+      updatedAt: hoursAgo(i * 3 + 1),
+      readAt: isRead ? hoursAgo(i * 3) : null,
+      isRead,
+      level: 'INFO',
+    };
+  });
+  return {users, contents, reviews, notifications, session: null as {userId: string; accessToken: string} | null};
 }

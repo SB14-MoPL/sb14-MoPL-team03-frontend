@@ -1,5 +1,6 @@
 import {setupWorker} from 'msw/browser';
 import {handlers} from './handlers';
+import {notify} from './notify';
 import {broadcastServerEvent, dropEventStreams} from './realtime/eventStream';
 import {broadcast, dropConnections} from './realtime/stompServer';
 
@@ -14,6 +15,7 @@ Object.assign(window, {
       dropEventStreams();
     },
     broadcast,
+    notify,
     sendServerEvent: broadcastServerEvent,
   },
 });

@@ -5,7 +5,8 @@ const STORAGE_KEY = 'mopl-mock-db';
 
 function load(): ReturnType<typeof createSeed> {
   const saved = sessionStorage.getItem(STORAGE_KEY);
-  return saved ? JSON.parse(saved) : createSeed();
+  // 영역이 새로 생기면 전에 저장한 데이터에는 없으므로 처음 값으로 채운다.
+  return {...createSeed(), ...(saved && JSON.parse(saved))};
 }
 
 export const db = load();
