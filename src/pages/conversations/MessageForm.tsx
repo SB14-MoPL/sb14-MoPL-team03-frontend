@@ -11,9 +11,10 @@ interface MessageFormProps {
   isSending: boolean;
   /** 지금 보낼 수 없는 이유 */
   notice?: string;
+  autoFocus?: boolean;
 }
 
-export default function MessageForm({text, onChange, onSend, isSending, notice}: MessageFormProps) {
+export default function MessageForm({text, onChange, onSend, isSending, notice, autoFocus}: MessageFormProps) {
   const content = text.trim();
   const canSend = !!content && !isSending && !notice;
 
@@ -29,6 +30,7 @@ export default function MessageForm({text, onChange, onSend, isSending, notice}:
           aria-label='메시지 입력'
           placeholder='메시지 입력...'
           autoComplete='off'
+          autoFocus={autoFocus}
           maxLength={MAX_LENGTH}
           value={text}
           readOnly={isSending}

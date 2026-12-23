@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {useLocation, useNavigate} from 'react-router';
 import {toast} from 'sonner';
 import {sendMessage, useConversation, useMessages, useReadMessage} from '@/apis/conversations';
 import InfiniteScroll from '@/components/ui/InfiniteScroll';
@@ -11,24 +12,38 @@ import MessageItem from './MessageItem';
 
 const SEND_TIMEOUT = 5_000;
 
+/** 첫 메시지를 쓰는 중에 대화가 생겼을 때 넘겨받는, 쓰던 글 */
+export interface DraftState {
+  draft: string;
+}
+
 export default function ConversationView({conversationId}: {conversationId: string}) {
   const myId = useAuthStore(state => state.user?.id);
   const isConnected = useRealtimeStore(state => state.status === 'connected');
   const conversation = useConversation(conversationId);
   const query = useMessages(conversationId);
   const {mutate: readMessage} = useReadMessage(conversationId);
-  const [text, setText] = useState('');
-  /** 보낸 뒤 돌아오기를 기다리는 중이면, 보내기 전 내 마지막 메시지의 ID */
-  const [sending, setSending] = useState<{previousId?: string} | null>(null);
+  const navigate = useNavigate();
+  const {pathname, state} = useLocation() as {pathname: string; state: DraftState | null};
+  const [draft] = useState(state?.draft ?? '');
+  const [text, setText] = useState(draft);
+  /** 돌아오기를 기다리는 메시지. newestId는 보낼 때 목록에 있던 가장 최신 메시지다. */
+  const [sending, setSending] = useState<{content: string; newestId?: string} | null>(null);
 
   const messages = query.data?.pages.flatMap(page => page.data) ?? []; // 최신 메시지가 앞에 있다
-  const myLastId = messages.find(({sender}) => sender.userId === myId)?.id;
   const receivedId = messages.find(({sender}) => sender.userId !== myId)?.id;
   const readId = conversation.data?.lastReadMessageId;
   const isLoaded = conversation.isSuccess;
 
-  // WebSocket 전송에는 응답이 없다. 보낸 메시지가 목록에 들어오면 입력칸을 비운다.
-  if (sending && myLastId !== sending.previousId) {
+  // 방문 기록에 남으면 뒤로 왔을 때 지운 글이 되살아나므로 넘겨받은 뒤 지운다.
+  useEffect(() => {
+    if (state) void navigate(pathname, {replace: true, state: null});
+  }, [state, pathname, navigate]);
+
+  // WebSocket 전송에는 응답도 식별자도 없다. 보낸 뒤에 들어온 내 메시지 중 본문이 같은 것이 있으면 입력칸을 비운다.
+  const newestIndex = messages.findIndex(({id}) => id === sending?.newestId);
+  const arrived = newestIndex === -1 ? messages : messages.slice(0, newestIndex);
+  if (sending && arrived.some(({sender, content}) => sender.userId === myId && content === sending.content)) {
     setSending(null);
     setText('');
   }
@@ -56,7 +71,7 @@ export default function ConversationView({conversationId}: {conversationId: stri
   }
 
   const handleSend = (content: string) => {
-    if (sendMessage(conversationId, content)) setSending({previousId: myLastId});
+    if (sendMessage(conversationId, content)) setSending({content, newestId: messages[0]?.id});
   };
 
   return (
@@ -75,6 +90,7 @@ export default function ConversationView({conversationId}: {conversationId: stri
         onChange={setText}
         onSend={handleSend}
         isSending={!!sending}
+        autoFocus={!!draft}
         notice={isConnected ? undefined : '연결하는 중입니다. 연결되면 보낼 수 있습니다.'}
       />
     </>

@@ -1,8 +1,17 @@
-import {type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {isAxiosError} from 'axios';
 import {publish} from '@/realtime/realtimeClient';
 import {useServerEvent, useSubscription} from '@/realtime/hooks';
 import {client} from './client';
 import {cursorPaging} from './cursor';
+import {reloadQueries} from './reload';
 import type {
   ConversationCreateRequest,
   ConversationDto,
@@ -17,6 +26,8 @@ import type {
 const listKey = ['conversations', 'list'];
 const detailKey = (conversationId: string) => ['conversations', 'detail', conversationId];
 const messagesKey = (conversationId: string) => ['conversations', 'messages', conversationId];
+const withKey = ['conversations', 'with'];
+const readKey = (conversationId: string) => ['conversations', 'read', conversationId];
 
 export function useConversations(keywordLike: string | undefined) {
   return useInfiniteQuery({
@@ -35,10 +46,16 @@ export function useConversations(keywordLike: string | undefined) {
   });
 }
 
-/** 열려 있지 않은 대화에 메시지가 오면 대화 목록을 다시 불러온다. 로그인한 화면에서 한 번만 쓴다. */
+/**
+ * 닫힌 대화에 메시지가 오면 대화 목록과, 첫 메시지를 쓰던 상대와의 대화가 생겼는지를 다시 불러온다.
+ * 열린 대화는 WebSocket으로 받는다. 로그인한 화면에서 한 번만 쓴다.
+ */
 export function useConversationUpdates() {
   const queryClient = useQueryClient();
-  const reload = () => void queryClient.invalidateQueries({queryKey: ['conversations']});
+  const reload = () => {
+    void reloadQueries(queryClient, listKey);
+    void reloadQueries(queryClient, withKey);
+  };
   useServerEvent<DirectMessageDto>('direct-messages', reload, reload);
 }
 
@@ -53,7 +70,7 @@ export function useConversation(conversationId: string) {
 /** 그 회원과 나눈 대화. 없으면 null이다. */
 export function useConversationWith(userId: string) {
   return useQuery({
-    queryKey: ['conversations', 'with', userId],
+    queryKey: [...withKey, userId],
     queryFn: async ({signal}) =>
       (await client.get<ConversationDto | null>('/api/conversations/with', {params: {userId}, signal})).data,
     gcTime: 0, // 대화가 생기기 전의 null을 다음에 다시 쓰지 않는다
@@ -72,7 +89,7 @@ export function useRecipient(userId: string) {
 export function useMessages(conversationId: string) {
   const queryClient = useQueryClient();
   const queryKey = messagesKey(conversationId);
-  const reload = () => void queryClient.invalidateQueries({queryKey});
+  const reload = () => void reloadQueries(queryClient, queryKey);
 
   const handleMessage = (message: DirectMessageDto) => {
     // 불러오는 중이면 먼저 보낸 요청의 응답이 새 메시지를 덮어쓰므로 다시 불러온다.
@@ -83,7 +100,7 @@ export function useMessages(conversationId: string) {
       return {...data, pages: [{...first, data: [message, ...first.data]}, ...rest]};
     });
     if (mustReload) reload();
-    void queryClient.invalidateQueries({queryKey: listKey});
+    void reloadQueries(queryClient, listKey);
   };
   useSubscription(`/sub/conversations/${conversationId}/direct-messages`, handleMessage, reload);
 
@@ -117,10 +134,12 @@ export function useCreateConversation() {
   });
 }
 
-/** 받은 메시지를 messageId까지 읽음으로 바꾼다. */
+/** 받은 메시지를 messageId까지 읽음으로 바꾼다. 연결 실패와 5xx면 두 번 더 시도한다. */
 export function useReadMessage(conversationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: readKey(conversationId),
+    retry: (count, error) => count < 2 && !(isAxiosError(error) && error.response && error.response.status < 500),
     mutationFn: (messageId: string) =>
       client.post(`/api/conversations/${conversationId}/direct-messages/${messageId}/read`),
     onSuccess: () =>
@@ -129,4 +148,13 @@ export function useReadMessage(conversationId: string) {
         queryClient.invalidateQueries({queryKey: detailKey(conversationId)}),
       ]),
   });
+}
+
+/** 열어 둔 대화의 읽음 저장이 끝내 실패했는지 */
+export function useIsReadFailed(conversationId: string) {
+  const statuses = useMutationState({
+    filters: {mutationKey: readKey(conversationId)},
+    select: mutation => mutation.state.status,
+  });
+  return statuses.at(-1) === 'error';
 }

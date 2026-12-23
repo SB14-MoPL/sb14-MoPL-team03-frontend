@@ -6,6 +6,7 @@ import {useConversationWith, useCreateConversation, useRecipient} from '@/apis/c
 import {ErrorState, Loading} from '@/components/ui/StateMessage';
 import {useAuthStore} from '@/stores/authStore';
 import ConversationHeader from './ConversationHeader';
+import type {DraftState} from './ConversationView';
 import MessageForm from './MessageForm';
 
 /** 회원과의 기존 대화를 열거나, 없으면 첫 메시지를 쓴다. 대화는 첫 메시지를 보낼 때 생긴다. */
@@ -14,11 +15,15 @@ export default function NewConversation({userId}: {userId: string}) {
   const isMe = useAuthStore(state => state.user?.id === userId);
   const conversation = useConversationWith(userId);
   const recipient = useRecipient(userId);
-  const {mutate: createConversation, isPending: isSending} = useCreateConversation();
+  const {mutate: createConversation, isPending: isSending, isSuccess: isSent} = useCreateConversation();
   const [text, setText] = useState('');
 
   if (isMe) return <Navigate to='/conversations' replace />;
-  if (conversation.data) return <Navigate to={`/conversations/${conversation.data.id}`} replace />;
+  // 쓰는 중에 상대가 먼저 보내 대화가 생기면 쓰던 글을 가지고 옮긴다. 보내는 중이면 전송이 끝난 뒤에 옮긴다.
+  if (conversation.data && !isSending && !isSent) {
+    const state: DraftState = {draft: text};
+    return <Navigate to={`/conversations/${conversation.data.id}`} state={state} replace />;
+  }
   if (conversation.isPending || recipient.isPending) return <Loading />;
   if (conversation.data === undefined || !recipient.data) {
     const retry = () => {
