@@ -162,3 +162,22 @@ test('프로필을 저장하는 동안에는 창을 닫을 수 없고, 끝나면
   expect(await screen.findByText('프로필이 업데이트되었습니다')).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
+
+test('저장에 실패한 뒤 이름을 잘못 입력하면 이전 서버 오류는 지운다', async () => {
+  server.use(
+    http.patch('/api/users/:userId', () =>
+      HttpResponse.json({exceptionName: 'MoplException', message: '저장하지 못했습니다.', details: {}}, {status: 400}),
+    ),
+  );
+  const user = renderApp(profilePath('지수'));
+  await user.click(await screen.findByRole('button', {name: '수정'}));
+  const nameInput = screen.getByLabelText('이름');
+  await user.type(nameInput, '리');
+  await user.click(screen.getByRole('button', {name: '저장'}));
+  expect(await screen.findByRole('alert')).toHaveTextContent('저장하지 못했습니다.');
+
+  await user.clear(nameInput);
+  await user.click(screen.getByRole('button', {name: '저장'}));
+  expect(await screen.findByText('이름은 최소 2자 이상이어야 합니다')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('저장하지 못했습니다.')).not.toBeInTheDocument());
+});

@@ -9,7 +9,7 @@ import Dialog from '@/components/ui/Dialog';
 import TextField from '@/components/ui/TextField';
 
 export default function ProfileEditDialog({profile, onClose}: {profile: UserProfileDto; onClose: () => void}) {
-  const {mutate: updateProfile, isPending, error} = useUpdateProfile();
+  const {mutate: updateProfile, isPending, error, reset} = useUpdateProfile();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(profile.name);
   const [picked, setPicked] = useState<{file: File; previewUrl: string}>();
@@ -28,7 +28,10 @@ export default function ProfileEditDialog({profile, onClose}: {profile: UserProf
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const nextName = name.trim();
-    if (nextName.length < 2) return setInputError('이름은 최소 2자 이상이어야 합니다');
+    if (nextName.length < 2) {
+      reset(); // 앞서 저장하다 받은 서버 오류를 지운다
+      return setInputError('이름은 최소 2자 이상이어야 합니다');
+    }
     setInputError('');
     const isRenamed = nextName !== profile.name;
     if (!isRenamed && !picked) return onClose();
