@@ -7,6 +7,7 @@ import {onPublish} from '@/mocks/realtime/channel';
 import {channels} from '@/mocks/realtime/channels';
 import {dropConnections, isSubscribed} from '@/mocks/realtime/stompServer';
 import {renderApp, signInAs} from '@/test/renderApp';
+import {holdNextList, settle, waitForConnection, waitForStream} from '@/test/realtime';
 import {scrollToEnd, server} from '@/test/setup';
 
 const JISU = 'jisu@example.com';
@@ -171,4 +172,110 @@ test('당사자가 아닌 대화를 열면 오류를 보여준다', async () => 
   signInAs('hyunwoo@example.com');
   renderApp(`/conversations/${minjiChat.id}`);
   expect(await screen.findByRole('alert')).toHaveTextContent('접근 권한이 없습니다.');
+});
+
+test('첫 조회가 끝나기 전에 온 메시지도 보여준다', async () => {
+  signInAs(JISU);
+  const held = await holdNextList(`/api/conversations/${minjiChat.id}/direct-messages`);
+  renderApp(`/conversations/${minjiChat.id}`);
+  await held.arrived;
+  await waitForSubscription(minjiChat.id);
+
+  sendDirectMessage(find(minjiChat.id), minji, '조회 중에 보냄');
+  await settle();
+  held.release();
+
+  expect(await within(await messageList()).findAllByText('조회 중에 보냄')).toHaveLength(1);
+});
+
+test('첫 메시지를 쓰는 중에 상대가 먼저 보내면 쓴 글을 유지한 채 대화를 연다', async () => {
+  signInAs(JISU);
+  const streamOpened = waitForStream();
+  const user = renderApp(`/conversations?userId=${hyunwoo}`);
+  await user.type(await input(), '먼저 쓰던 글');
+  await streamOpened;
+  await settle();
+
+  sendDirectMessage({id: 'new-chat', userIds: [hyunwoo, jisu], lastReadMessageIds: {}}, hyunwoo, '먼저 보냅니다.');
+
+  expect(await within(await messageList()).findByText('먼저 보냅니다.')).toBeInTheDocument();
+  expect(await input()).toHaveValue('먼저 쓰던 글');
+
+  // 다른 대화로 옮기면 남지 않는다
+  await user.click(screen.getByRole('link', {name: /민지/}));
+  await within(await messageList()).findByText('좋아요. 방 열게요.');
+  expect(await input()).toHaveValue('');
+});
+
+test('첫 메시지를 보내는 중에 상대가 먼저 보내도 보낸 글이 입력칸에 남지 않는다', async () => {
+  let release!: () => void;
+  const released = new Promise<void>(resolve => (release = resolve));
+  server.use(
+    http.post('/api/conversations', async () => {
+      await released;
+    }),
+  );
+  signInAs(JISU);
+  const streamOpened = waitForStream();
+  const user = renderApp(`/conversations?userId=${hyunwoo}`);
+  await user.type(await input(), '동시에 보낸 글{Enter}');
+  await streamOpened;
+  sendDirectMessage({id: 'new-chat', userIds: [hyunwoo, jisu], lastReadMessageIds: {}}, hyunwoo, '먼저 보냅니다.');
+  await settle();
+  release();
+
+  expect(await within(await messageList()).findByText('동시에 보낸 글')).toBeInTheDocument();
+  expect(await input()).toHaveValue('');
+});
+
+test('앞 메시지가 늦게 돌아와도 지금 보내는 글을 성공으로 처리하지 않는다', async () => {
+  channels.unshift(onPublish('/pub/conversations/:conversationId/direct-messages', () => undefined));
+  signInAs(JISU);
+  const user = renderApp(`/conversations/${minjiChat.id}`);
+  const box = await input();
+  await waitForSubscription(minjiChat.id);
+  await user.type(box, '지금 보내는 글{Enter}');
+
+  sendDirectMessage(find(minjiChat.id), jisu, '늦게 온 앞 메시지');
+  expect(await within(await messageList()).findByText('늦게 온 앞 메시지')).toBeInTheDocument();
+  expect(box).toHaveValue('지금 보내는 글');
+
+  sendDirectMessage(find(minjiChat.id), jisu, '지금 보내는 글');
+  await waitFor(() => expect(box).toHaveValue(''));
+  channels.shift();
+});
+
+test('읽음 저장이 실패하면 다시 시도하고, 계속 실패하면 안 읽음 표시를 남긴다', async () => {
+  let readCount = 0;
+  server.use(
+    http.post('/api/conversations/:conversationId/direct-messages/:messageId/read', () => {
+      readCount += 1;
+      return new HttpResponse(null, {status: 503});
+    }),
+  );
+  signInAs(JISU);
+  renderApp(`/conversations/${seoyeonChat.id}`);
+  await messageList();
+
+  expect(await screen.findByRole('img', {name: '안 읽음'}, {timeout: 6000})).toBeInTheDocument();
+  expect(readCount).toBe(3);
+}, 10_000);
+
+test('닫힌 대화에 메시지가 와도 열린 대화의 이력은 다시 불러오지 않는다', async () => {
+  signInAs(JISU);
+  const streamOpened = waitForStream();
+  renderApp(`/conversations/${seoyeonChat.id}`);
+  await messageList();
+  await Promise.all([streamOpened, waitForConnection()]);
+  await waitFor(() => expect(find(seoyeonChat.id).lastReadMessageIds[jisu]).toBeTruthy());
+  await settle();
+  const paths: string[] = [];
+  server.events.on('request:start', ({request}) => paths.push(new URL(request.url).pathname));
+
+  sendDirectMessage(find(minjiChat.id), minji, '방 열었어요?');
+  await screen.findByRole('link', {name: /방 열었어요/});
+  await settle();
+
+  expect(paths).toContain('/api/conversations');
+  expect(paths.filter(path => path.startsWith(`/api/conversations/${seoyeonChat.id}`))).toEqual([]);
 });
