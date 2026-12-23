@@ -12,7 +12,7 @@ import {signInAs} from '@/test/renderApp';
 import {server} from '@/test/setup';
 import {createEventParser, type StreamEvent} from './eventStream';
 import {useRealtimeConnection, useServerEvent, useSubscription} from './hooks';
-import {publish} from './realtimeClient';
+import {listenServerEvent, publish, subscribe} from './realtimeClient';
 
 const JISU = 'jisu@example.com';
 const RECONNECT = {timeout: 4000};
@@ -159,6 +159,75 @@ test('재발급한 토큰도 거절되면 재발급을 되풀이하지 않는다
   await waitForConnection();
   await new Promise(resolve => setTimeout(resolve, 1500));
   expect(refreshCount).toBe(1);
+});
+
+test('재발급이 일시적으로 실패하면 다음에 다시 연결할 때 재발급을 다시 시도한다', async () => {
+  server.use(http.post('/api/auth/refresh', () => new HttpResponse(null, {status: 503}), {once: true}));
+  signInAs(JISU);
+  db.session!.accessToken = 'rotated-token';
+  const {onStreamReady} = listen();
+
+  await waitForConnection(RECONNECT);
+  await waitFor(() => expect(onStreamReady).toHaveBeenCalled(), RECONNECT);
+});
+
+test('JSON이 아닌 이벤트를 받거나 듣는 쪽에서 오류가 나도 SSE 연결을 유지한다', async () => {
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  let openCount = 0;
+  server.use(
+    http.get('/api/sse', () => {
+      openCount += 1;
+      const events = [
+        'event: connected\ndata: connected',
+        'event: notifications\ndata: {잘린',
+        'event: notifications\ndata: {"id":"정상"}',
+      ];
+      const body = new ReadableStream({
+        start: controller => controller.enqueue(new TextEncoder().encode(`${events.join('\n\n')}\n\n`)),
+      });
+      return new HttpResponse(body, {headers: {'Content-Type': 'text/event-stream'}});
+    }),
+  );
+  const stop = listenServerEvent('notifications', {
+    onReady: () => {
+      throw new Error('준비 콜백 오류');
+    },
+    onMessage: () => {
+      throw new Error('수신 콜백 오류');
+    },
+  });
+  signInAs(JISU);
+  const {events} = listen();
+
+  await waitFor(() => expect(events).toEqual([{id: '정상'}]));
+  await new Promise(resolve => setTimeout(resolve, 1300)); // 첫 재연결 간격보다 길게 기다린다
+  expect(openCount).toBe(1);
+  stop();
+  consoleError.mockRestore();
+});
+
+test('다시 연결되는 순간에 듣기 시작해도 준비 알림은 구독한 뒤 한 번만 온다', async () => {
+  signInAs(JISU);
+  const {onTopicReady} = listen();
+  await waitForConnection();
+  const wasSubscribed: boolean[] = [];
+  let stop: (() => void) | undefined;
+  const stopWatching = useRealtimeStore.subscribe(({status}) => {
+    if (status !== 'connected' || stop) return;
+    stop = subscribe('/sub/echo/1', {
+      onMessage: () => undefined,
+      onReady: () => wasSubscribed.push(publish('/pub/echo/1', {content: '준비'})),
+    });
+  });
+
+  act(() => dropConnections());
+  await waitFor(() => expect(realtime().status).toBe('reconnecting'));
+  await waitForConnection(RECONNECT);
+
+  expect(wasSubscribed).toEqual([true]);
+  expect(onTopicReady).toHaveBeenCalledTimes(2);
+  stopWatching();
+  stop?.();
 });
 
 test('로그아웃하면 연결을 모두 닫고 다시 연결하지 않는다', async () => {
