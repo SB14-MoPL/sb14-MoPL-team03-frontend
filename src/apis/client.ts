@@ -1,0 +1,74 @@
+import axios, {isAxiosError} from 'axios';
+import {useAuthStore} from '@/stores/authStore';
+import type {ErrorResponse, JwtDto} from './types';
+
+/** 모든 API 요청이 쓰는 axios 인스턴스. XSRF-TOKEN 쿠키는 axios가 X-XSRF-TOKEN 헤더로 옮겨 준다. */
+export const client = axios.create();
+
+// 이 요청의 401은 토큰 만료가 아니므로 재발급하지 않는다.
+const NO_REFRESH_URLS = ['/api/auth/sign-in', '/api/auth/refresh'];
+
+client.interceptors.request.use(async config => {
+  const {accessToken} = useAuthStore.getState();
+  if (accessToken) config.headers.set('Authorization', `Bearer ${accessToken}`);
+
+  if (config.method !== 'get' && !document.cookie.includes('XSRF-TOKEN=')) {
+    await axios.get('/api/auth/csrf-token');
+  }
+  return config;
+});
+
+let refreshing: Promise<void> | null = null;
+
+/** 토큰을 재발급한다. 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보낸다. */
+export function refreshSession() {
+  refreshing ??= client
+    .post<JwtDto>('/api/auth/refresh')
+    .then(({data}) => useAuthStore.getState().setSession(data))
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+client.interceptors.response.use(undefined, async (error: unknown) => {
+  if (!isAxiosError(error) || error.response?.status !== 401 || !error.config) throw error;
+
+  const {config} = error;
+  if (NO_REFRESH_URLS.includes(config.url ?? '') || config.isRetry) throw error;
+
+  // 다른 요청이 그사이 재발급을 끝냈으면 새 토큰으로 다시 보내기만 한다.
+  const sentToken = config.headers.get('Authorization');
+  if (sentToken === `Bearer ${useAuthStore.getState().accessToken}`) {
+    try {
+      await refreshSession();
+    } catch (refreshError) {
+      // 서버가 재발급을 거절했을 때만 로그아웃한다. 네트워크 오류나 5xx면 로그인 상태를 유지한다.
+      const status = isAxiosError(refreshError) ? refreshError.response?.status : undefined;
+      if (status && status < 500) useAuthStore.getState().clearSession();
+      throw error;
+    }
+  }
+  return client({...config, isRetry: true});
+});
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** 401을 받아 다시 보낸 요청인지. 무한 반복을 막는다. */
+    isRetry?: boolean;
+  }
+}
+
+/** 화면에 보여줄 오류 문구 */
+export function getErrorMessage(error: unknown) {
+  if (isAxiosError<ErrorResponse>(error)) {
+    if (!error.response) return '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+    if (error.response.data?.message) return error.response.data.message;
+  }
+  return '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+}
+
+/** 입력 검증 오류의 필드별 문구. 예: {email: '...'} */
+export function getErrorDetails(error: unknown): Record<string, string> {
+  return (isAxiosError<ErrorResponse>(error) && error.response?.data?.details) || {};
+}

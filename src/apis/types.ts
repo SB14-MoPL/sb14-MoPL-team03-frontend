@@ -1,0 +1,21 @@
+import type {components, paths} from './generated/schema';
+
+// 화면은 생성된 schema.ts 대신 이 파일의 이름을 쓴다.
+type Schemas = components['schemas'];
+
+export type ErrorResponse = Schemas['ErrorResponse'];
+export type UserDto = Schemas['UserDto'];
+export type UserCreateRequest = Schemas['UserCreateRequest'];
+export type SignInRequest = Schemas['SignInRequest'];
+export type JwtDto = Schemas['JwtDto'];
+export type ContentDto = Schemas['ContentDto'];
+export type ContentDetailDto = Schemas['ContentDetailDto'];
+export type ContentType = ContentDto['type'];
+export type CursorResponseContentDto = Schemas['CursorResponseContentDto'];
+export type ReviewDto = Schemas['ReviewDto'];
+export type ReviewCreateRequest = Schemas['ReviewCreateRequest'];
+export type ReviewUpdateRequest = Schemas['ReviewUpdateRequest'];
+export type CursorResponseReviewDto = Schemas['CursorResponseReviewDto'];
+
+export type FindContentsQuery = paths['/api/contents']['get']['parameters']['query'];
+export type FindReviewsQuery = paths['/api/reviews']['get']['parameters']['query'];
