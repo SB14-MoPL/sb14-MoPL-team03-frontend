@@ -15,7 +15,7 @@
 | [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 준비 중 |
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 준비 중 |
 | [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
-| [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 준비 중 |
+| [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 완료 |
 | [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (알림, 공개 채팅 제외) |
 
 `/`는 `/contents`로 보냅니다. 로그인하지 않고 회원 화면을 열면 `/sign-in`으로, 관리자가 아닌데 관리자 화면을 열면 `/contents`로 보냅니다.
@@ -88,7 +88,11 @@
 
 ## 사용자 관리
 
+- 코드: `src/pages/admin-users`
 - API: `GET /api/users`, `PATCH /api/users/{userId}/role`, `PATCH /api/users/{userId}/locked`
+- 상태: 불러오는 중, 목록, 이어서 불러오는 중, 이어서 불러오기 실패, 결과 없음, 오류, 잠금·권한 변경 확인
+- 이름과 이메일은 `keywordLike` 하나로 검색하고, 최근에 가입한 회원부터 보여줍니다.
+- 자기 자신의 잠금과 권한 버튼은 누를 수 없습니다.
 
 ## 공통 헤더와 메뉴
 
