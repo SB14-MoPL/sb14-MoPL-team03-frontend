@@ -14,6 +14,7 @@ export interface Listener {
 }
 
 const MAX_SEEN_EVENTS = 500;
+const RENEW_INTERVAL = 60_000;
 
 /** STOMP 주소별로 듣는 곳. 같은 주소를 여러 곳에서 들어도 서버에는 한 번만 구독한다. */
 const topics = new Map<string, {listeners: Set<Listener>; stop?: () => void}>();
@@ -25,8 +26,8 @@ let stream: {close: () => void} | null = null;
 let isStreamOpen = false;
 let lastEventId = '';
 let seenEventIds = new Set<string>();
-/** 재발급한 토큰도 거절당하면 재발급을 되풀이하지 않는다. 한 번 연결되면 지운다. */
-const renewed = {socket: false, stream: false};
+/** 거절당해 재발급을 요청한 시각. 새 토큰도 거절될 때 재발급을 쉬지 않고 되풀이하지 않게 한다. */
+let renewedAt = {socket: -Infinity, stream: -Infinity};
 
 const {setState: setStatus} = useRealtimeStore;
 
@@ -52,46 +53,59 @@ function handleEvent({id, event, data}: StreamEvent) {
   notify(eventListeners.get(event) ?? [], data);
 }
 
-function connect(status: 'connecting' | 'reconnecting') {
-  const {accessToken, sessionId} = useAuthStore.getState();
-  if (!accessToken) return;
+const getAccessToken = () => useAuthStore.getState().accessToken ?? '';
 
-  // 재발급에 성공하면 토큰이 바뀌고, startRealtime이 그것을 보고 다시 연결한다.
-  const renewOnce = (kind: keyof typeof renewed) => {
-    if (renewed[kind]) return;
-    renewed[kind] = true;
-    void renewRejectedToken(accessToken, sessionId);
-  };
+/** 재발급에 성공하면 토큰이 바뀌고, startRealtime이 그것을 보고 바로 다시 연결한다. */
+function handleReject(kind: keyof typeof renewedAt, sentToken: string) {
+  // 그사이 토큰이 바뀌었으면 다음에 다시 연결할 때 새 토큰을 쓴다.
+  if (sentToken !== getAccessToken() || performance.now() - renewedAt[kind] < RENEW_INTERVAL) return;
+  renewedAt[kind] = performance.now();
+  void renewRejectedToken(sentToken, useAuthStore.getState().sessionId);
+}
 
+function openSocket(status: 'connecting' | 'reconnecting') {
+  socket?.close();
   setStatus({status, connectionId: null});
   socket = openStompSocket({
     url: `${window.location.origin.replace(/^http/, 'ws')}/ws`,
-    accessToken,
+    getAccessToken,
     onConnect: () => {
-      renewed.socket = false;
       setStatus({status: 'connected'});
       for (const destination of [...topics.keys()]) subscribeTopic(destination);
       publish('/pub/connections/identify', {});
     },
     onDisconnect: () => setStatus({status: 'reconnecting', connectionId: null}),
-    onReject: () => renewOnce('socket'),
+    onReject: sentToken => handleReject('socket', sentToken),
   });
+}
+
+function openStream() {
+  stream?.close();
   stream = openEventStream({
     url: `${window.location.origin}/api/sse`,
-    accessToken,
+    getAccessToken,
     getLastEventId: () => lastEventId,
     onOpen: () => {
-      renewed.stream = false;
       isStreamOpen = true;
       for (const listeners of [...eventListeners.values()]) {
         for (const listener of [...listeners]) listener.onReady?.();
       }
     },
+    onClose: () => {
+      isStreamOpen = false;
+    },
     onEvent: handleEvent,
-    onReject: () => renewOnce('stream'),
+    onReject: sentToken => handleReject('stream', sentToken),
   });
 }
 
+function connect() {
+  if (!getAccessToken()) return;
+  openSocket('connecting');
+  openStream();
+}
+
+/** 모두 닫고 앞 세션의 기록을 지운다. */
 function disconnect() {
   socket?.close();
   stream?.close();
@@ -100,11 +114,9 @@ function disconnect() {
   isStreamOpen = false;
   for (const topic of topics.values()) topic.stop = undefined;
   setStatus({status: 'disconnected', connectionId: null});
-}
-
-function forgetEvents() {
   lastEventId = '';
   seenEventIds = new Set();
+  renewedAt = {socket: -Infinity, stream: -Infinity};
 }
 
 /** 로그인한 동안 WebSocket과 SSE를 연결해 둔다. 돌려받은 함수를 부르면 모두 닫는다. */
@@ -116,19 +128,21 @@ export function startRealtime() {
     },
   });
   const stopAuth = useAuthStore.subscribe((state, previous) => {
-    const isSameSession = state.sessionId === previous.sessionId;
-    if (isSameSession && state.accessToken === previous.accessToken) return;
-    disconnect();
-    if (!isSameSession) forgetEvents();
-    connect(isSameSession ? 'reconnecting' : 'connecting');
+    if (state.sessionId !== previous.sessionId) {
+      disconnect();
+      connect();
+    } else if (state.accessToken !== previous.accessToken) {
+      // 연결이 끊기면 시청룸에서 나가게 되므로 살아 있는 연결은 그대로 둔다. 끊겨 있던 것만 새 토큰으로 바로 연결한다.
+      if (useRealtimeStore.getState().status !== 'connected') openSocket('reconnecting');
+      if (!isStreamOpen) openStream();
+    }
   });
-  connect('connecting');
+  connect();
 
   return () => {
     stopAuth();
     stopControl();
     disconnect();
-    forgetEvents();
   };
 }
 
