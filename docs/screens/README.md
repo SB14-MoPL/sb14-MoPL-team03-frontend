@@ -88,7 +88,7 @@
 - API: `GET /api/rooms/{roomId}`, `POST /api/rooms/{roomId}/members`, `DELETE /api/rooms/{roomId}/members/me`, `POST /api/rooms/{roomId}/close`, `PUT /api/rooms/{roomId}/queue`, `POST`·`DELETE /api/rooms/{roomId}/queue/items`, `GET /api/contents/{contentId}/playlists?view=ROOM`, WebSocket `/pub/rooms/{roomId}/playback`, `/sub/rooms/{roomId}/events`, `/pub`·`/sub/rooms/{roomId}/chat`
 - 상태: 입장 전, 불러오는 중, 방 화면, 방장 재접속 대기, 나가기·종료 확인, 오류
 - 이 창의 참여 정보는 `src/stores/roomStore.ts`에, 방 상태는 Query 캐시에 있습니다. 이벤트는 `roomEvents.ts`가 버전 순서대로 반영하고, 버전이 비면 방 상태를 다시 조회합니다. 조회하지 못하면 보던 화면 위에 안내와 다시 시도 버튼을 보여줍니다.
-- 새로고침하거나 연결이 끊기면 참여자는 퇴장되고, 같은 주소에서 직접 다시 입장합니다. 방장은 자동으로 돌아옵니다. 창을 닫았다면 30초 안에 같은 방에 입장하면 됩니다.
+- 새로고침하거나 연결이 끊기면 참여자는 퇴장되고, 같은 주소에서 직접 다시 입장합니다. 방장은 자동으로 돌아옵니다. 창을 닫았다면 30초 안에 같은 방에 입장하면 됩니다. 직접 끝냈거나 종료된 방에는 자동으로 돌아가지 않고, 돌아가지 못하면 직접 입장하는 안내로 바뀝니다.
 - 방장의 연결이 끊기면 영상을 멈추고 남은 시간을 보여줍니다. 30초 안에 돌아오면 끊긴 위치부터 이어지고, 돌아오지 않으면 방이 끝납니다.
 - 채팅은 저장하지 않아 입장한 뒤의 메시지만 보입니다. 입장과 퇴장 안내는 참여자 목록이 바뀐 것을 보고 화면에서 만듭니다.
 - 다른 화면으로 가려면 나갈지 먼저 묻습니다. 로그아웃은 묻지 않습니다.
