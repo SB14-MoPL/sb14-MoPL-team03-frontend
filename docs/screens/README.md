@@ -14,7 +14,7 @@
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 준비 중 |
 | [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 준비 중 |
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 준비 중 |
-| [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 준비 중 |
+| [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 완료 |
 | [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 준비 중 |
 | [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (공개 채팅 제외) |
 
@@ -77,7 +77,13 @@
 
 ## 메시지
 
-- API: `/api/conversations` 아래 전체. 메시지 전송은 WebSocket입니다.
+- 코드: `src/pages/conversations`
+- API: `/api/conversations` 아래 전체, `GET /api/users/{userId}`(첫 메시지를 쓸 때 상대 이름), WebSocket `/pub`·`/sub/conversations/{conversationId}/direct-messages`, `GET /api/sse`
+- 상태: 대화 목록과 대화 각각 불러오는 중, 목록, 오류. 대화 목록에는 결과 없음, 이어서 불러오기가 있습니다.
+- `/conversations?userId={userId}`로 들어오면 그 회원과의 대화를 엽니다. 대화가 없으면 첫 메시지를 쓰는 상태로 열고, 보낼 때 대화가 생깁니다. 프로필의 메시지 버튼이 이 주소를 씁니다.
+- 대화를 열어 둔 동안 받은 메시지는 바로 읽음으로 바꿉니다. 닫힌 대화의 메시지는 SSE로 받아 대화 목록을 다시 불러옵니다.
+- WebSocket 전송에는 응답이 없습니다. 보낸 메시지가 구독으로 돌아오면 입력칸을 비우고, 5초 안에 오지 않으면 오류를 알리고 글을 남깁니다.
+- 좁은 화면에서는 목록과 대화 중 하나만 보여줍니다.
 
 ## 사용자 관리
 
