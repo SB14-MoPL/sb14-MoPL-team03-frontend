@@ -10,6 +10,7 @@ import type {
 } from '@/apis/types';
 import {db} from './db';
 import type {MockComment, MockPlaylist} from './playlistSeed';
+import {countWatchers} from './rooms';
 import type {MockContent, MockConversation, MockMessage, MockReview, MockUser} from './seed';
 
 // Mock 데이터를 응답 DTO로 바꾼다.
@@ -78,5 +79,10 @@ export function toPlaylistCardDto(playlist: MockPlaylist, requesterId: string): 
 export function toContentDto(content: MockContent): ContentDto {
   const ratings = db.reviews.filter(review => review.contentId === content.id).map(review => review.rating);
   const sum = ratings.reduce((total, rating) => total + rating, 0);
-  return {...content, averageRating: ratings.length ? sum / ratings.length : 0, reviewCount: ratings.length};
+  return {
+    ...content,
+    watcherCount: countWatchers(content.id),
+    averageRating: ratings.length ? sum / ratings.length : 0,
+    reviewCount: ratings.length,
+  };
 }

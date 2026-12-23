@@ -10,7 +10,9 @@ import {followHandlers} from './follows';
 import {notificationHandlers} from './notifications';
 import {playlistHandlers} from './playlists';
 import {profileHandlers} from './profiles';
+import {publicChatHandlers} from './publicChats';
 import {reviewHandlers} from './reviews';
+import {roomHandlers} from './rooms';
 import {userHandlers} from './users';
 
 export const handlers = [
@@ -31,6 +33,8 @@ export const handlers = [
   ...commentHandlers,
   ...notificationHandlers,
   ...conversationHandlers,
+  ...roomHandlers,
+  ...publicChatHandlers,
   ...eventStreamHandlers,
   ...stompHandlers,
 

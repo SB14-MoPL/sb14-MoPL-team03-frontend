@@ -3,9 +3,10 @@ import {useLocation, useParams} from 'react-router';
 import {useContent} from '@/apis/contents';
 import starIcon from '@/assets/icons/star.svg';
 import ContentTags from '@/components/ContentTags';
-import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
+import {ErrorState, Loading} from '@/components/ui/StateMessage';
 import RelatedPlaylists from './RelatedPlaylists';
 import ReviewDialog from './ReviewDialog';
+import RoomSection from './RoomSection';
 
 const PANEL = 'rounded-2xl border border-gray-900 bg-gray-800/40 px-5 py-6 md:px-[30px]';
 
@@ -44,8 +45,7 @@ export default function ContentDetailPage() {
 
       <div className='flex min-w-0 flex-1 flex-col gap-[22px]'>
         <section className={PANEL}>
-          <h2 className='text-title1-b text-gray-50'>활성 시청룸</h2>
-          <Empty>준비 중입니다.</Empty>
+          <RoomSection content={content} />
         </section>
         <section className={PANEL}>
           <RelatedPlaylists key={content.id} content={content} />

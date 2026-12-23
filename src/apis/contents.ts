@@ -14,11 +14,11 @@ type ContentsFilter = Pick<FindContentsQuery, 'typeEqual' | 'keywordLike' | 'sor
 
 const LIST_KEY = ['contents', 'list'];
 
-export function useContents(filter: ContentsFilter) {
+export function useContents(filter: ContentsFilter, limit = 18) {
   const query = useInfiniteQuery({
-    queryKey: [...LIST_KEY, filter],
+    queryKey: [...LIST_KEY, filter, limit],
     queryFn: async ({pageParam, signal}) => {
-      const params: FindContentsQuery = {...filter, ...pageParam, limit: 18};
+      const params: FindContentsQuery = {...filter, ...pageParam, limit};
       return (await client.get<CursorResponseContentDto>('/api/contents', {params, signal})).data;
     },
     ...cursorPaging,

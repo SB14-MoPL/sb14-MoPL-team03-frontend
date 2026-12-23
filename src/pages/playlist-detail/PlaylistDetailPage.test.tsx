@@ -132,6 +132,9 @@ test('영상을 누르면 작은 플레이어가 뜨고, 재생할 수 없으면
       getCurrentTime() {
         return 0;
       }
+      getPlayerState() {
+        return 1;
+      }
       destroy = destroy;
     },
   };

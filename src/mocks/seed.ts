@@ -1,4 +1,4 @@
-import type {ContentType, NotificationDto, UserDto} from '@/apis/types';
+import type {ChatMessage, ContentType, NotificationDto, UserDto} from '@/apis/types';
 import {createComments, createPlaylists} from './playlistSeed';
 
 // Mock 데이터의 처음 값. 와이어프레임의 예시와 같은 작품과 회원을 쓴다.
@@ -191,6 +191,18 @@ export function posterUrl(title: string, hue: number) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
+/** 공개 채팅의 지난 대화. [쓴 회원, 내용, 몇 시간 전] */
+const PUBLIC_CHATS: Record<ContentType, [number, string, number][]> = {
+  movie: [
+    [4, '주말에 볼 만한 영화 추천해 주세요.', 30],
+    [2, '밤의 등대 보신 분 있나요?', 1.2],
+    [3, '어제 봤어요. 음악이 좋았습니다.', 1.1],
+    [2, '지금 방 열어 뒀어요. 들어오세요.', 1],
+  ],
+  tvSeries: [[4, '골목 탐정단 2화 언제 나오나요?', 3]],
+  sport: [],
+};
+
 export function createSeed() {
   const users: MockUser[] = USERS.map(([name, email], i) => ({
     id: seedId(1, i + 1),
@@ -264,6 +276,13 @@ export function createSeed() {
   }
   const playlists = createPlaylists(users, contents);
   const comments = createComments(users, playlists);
+  const toMessages = (type: ContentType) =>
+    PUBLIC_CHATS[type].map(([sender, content, hours], i): ChatMessage => {
+      const {id, name, profileImageUrl} = users[sender]!;
+      const user = {userId: id, name, profileImageUrl};
+      return {id: seedId(9, (type === 'movie' ? 0 : 100) + i + 1), sender: user, content, createdAt: hoursAgo(hours)};
+    });
+  const publicChats = {movie: toMessages('movie'), tvSeries: toMessages('tvSeries'), sport: toMessages('sport')};
   return {
     users,
     contents,
@@ -275,6 +294,7 @@ export function createSeed() {
     notifications,
     conversations,
     messages,
+    publicChats,
     session: null as {userId: string; accessToken: string} | null,
   };
 }

@@ -1,25 +1,26 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import clsx from 'clsx';
 import {useEffect, useState} from 'react';
-import {Link} from 'react-router';
-import {toast} from 'sonner';
+import {Link, useLocation} from 'react-router';
 import logoIcon from '@/assets/icons/logo.svg';
 import menuIcon from '@/assets/icons/menu.svg';
 import plusIcon from '@/assets/icons/plus.svg';
 import {useConversationUpdates} from '@/apis/conversations';
 import ContentFormDialog from '@/components/ContentFormDialog';
 import {useAuthStore} from '@/stores/authStore';
+import {useMembership} from '@/stores/roomStore';
 import NavMenu from './NavMenu';
 import NotificationPanel from './NotificationPanel';
 import PageOutlet from './PageOutlet';
 import ProfileMenu from './ProfileMenu';
-
-const showComingSoon = () => toast('준비 중인 기능입니다.');
+import PublicChat from './public-chat/PublicChat';
 
 /** 로그인한 뒤 모든 화면이 함께 쓰는 헤더와 메뉴. 좁은 화면에서는 메뉴를 서랍으로 연다. */
 export default function AppLayout() {
   const user = useAuthStore(state => state.user);
   useConversationUpdates();
+  const membership = useMembership();
+  const {key: locationKey} = useLocation();
   const [isFolded, setIsFolded] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isContentFormOpen, setIsContentFormOpen] = useState(false);
@@ -36,7 +37,7 @@ export default function AppLayout() {
   if (!user) return null;
 
   return (
-    <div className='flex h-dvh flex-col'>
+    <div className='isolate flex h-dvh flex-col'>
       <header className='flex h-16 shrink-0 items-center justify-between border-b border-gray-800 px-5 md:h-20 md:px-[42px]'>
         <div className='flex items-center gap-5 md:gap-9'>
           <button
@@ -79,9 +80,13 @@ export default function AppLayout() {
         >
           <NavMenu user={user} isFolded={isFolded} />
         </aside>
-        <main className='min-w-0 flex-1 overflow-y-auto'>
-          <PageOutlet />
-        </main>
+        <div className='flex min-w-0 flex-1 flex-col-reverse xl:flex-row'>
+          {/* 다른 화면으로 가거나 시청룸에 드나들면 새로 만들어 닫는다. */}
+          <PublicChat key={membership?.membershipId ?? locationKey} isInRoom={membership !== null} />
+          <main className='min-h-0 min-w-0 flex-1 overflow-y-auto'>
+            <PageOutlet />
+          </main>
+        </div>
       </div>
 
       <RadixDialog.Root open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
@@ -98,15 +103,6 @@ export default function AppLayout() {
       </RadixDialog.Root>
 
       {isContentFormOpen && <ContentFormDialog onClose={() => setIsContentFormOpen(false)} />}
-
-      <button
-        type='button'
-        aria-label='공개 채팅 열기'
-        onClick={showComingSoon}
-        className='fixed bottom-5 left-5 grid size-[62px] place-items-center rounded-full bg-pink-500 shadow-lg shadow-black/60 md:bottom-7 md:left-[30px]'
-      >
-        <span className='relative h-[21px] w-7 rounded-lg bg-white after:absolute after:-bottom-1.5 after:left-1.5 after:border-t-8 after:border-r-[9px] after:border-t-white after:border-r-transparent' />
-      </button>
     </div>
   );
 }

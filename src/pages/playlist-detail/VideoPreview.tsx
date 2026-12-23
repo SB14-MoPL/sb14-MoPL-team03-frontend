@@ -1,7 +1,6 @@
-import {useEffect, useRef, useState} from 'react';
 import type {VideoDto} from '@/apis/types';
-import {loadYouTubeApi, type YouTubePlayer} from '@/components/youtubeApi';
 import Button from '@/components/ui/Button';
+import {useYouTubePlayer} from '@/components/useYouTubePlayer';
 
 interface VideoPreviewProps {
   video: VideoDto;
@@ -11,34 +10,10 @@ interface VideoPreviewProps {
 /** 오른쪽 아래에 뜨는 작은 플레이어. 영상이 바뀌면 key로 새로 만든다. */
 export default function VideoPreview({video, onClose}: VideoPreviewProps) {
   const {youtubeVideoId, title} = video;
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    const box = boxRef.current!;
-    let player: YouTubePlayer | undefined;
-    let isClosed = false;
-    loadYouTubeApi()
-      .then(({Player}) => {
-        if (isClosed) return;
-        // 플레이어가 넘긴 요소를 iframe으로 바꾸므로 React가 모르는 요소를 따로 만들어 넘긴다.
-        const target = document.createElement('div');
-        box.append(target);
-        player = new Player(target, {
-          videoId: youtubeVideoId,
-          width: '100%',
-          height: '100%',
-          playerVars: {autoplay: 1, playsinline: 1, rel: 0},
-          events: {onError: () => setError('재생할 수 없는 영상입니다. 삭제됐거나 외부 재생이 막혀 있습니다.')},
-        });
-      })
-      .catch(() => !isClosed && setError('플레이어를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'));
-    return () => {
-      isClosed = true;
-      player?.destroy();
-      box.replaceChildren();
-    };
-  }, [youtubeVideoId]);
+  const {boxRef, error} = useYouTubePlayer({
+    videoId: youtubeVideoId,
+    playerVars: {autoplay: 1, playsinline: 1, rel: 0},
+  });
 
   return (
     <section

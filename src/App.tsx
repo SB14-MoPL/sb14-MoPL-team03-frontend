@@ -3,7 +3,6 @@ import {Toaster} from 'sonner';
 import AppLayout from '@/layouts/AppLayout';
 import AuthLayout from '@/layouts/AuthLayout';
 import {GuestOnly, RequireAdmin, RequireAuth} from '@/layouts/guards';
-import ComingSoonPage from '@/pages/ComingSoonPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import AdminUsersPage from '@/pages/admin-users/AdminUsersPage';
 import ChangePasswordPage from '@/pages/auth/ChangePasswordPage';
@@ -16,6 +15,7 @@ import ConversationsPage from '@/pages/conversations/ConversationsPage';
 import PlaylistDetailPage from '@/pages/playlist-detail/PlaylistDetailPage';
 import PlaylistsPage from '@/pages/playlists/PlaylistsPage';
 import ProfilePage from '@/pages/profile/ProfilePage';
+import RoomPage from '@/pages/room/RoomPage';
 import {useRealtimeConnection} from '@/realtime/hooks';
 
 export default function App() {
@@ -41,7 +41,7 @@ export default function App() {
             <Route path='/contents/:contentId' element={<ContentDetailPage />} />
             <Route path='/playlists' element={<PlaylistsPage />} />
             <Route path='/playlists/:playlistId' element={<PlaylistDetailPage />} />
-            <Route path='/rooms/:roomId' element={<ComingSoonPage title='시청룸' />} />
+            <Route path='/rooms/:roomId' element={<RoomPage />} />
             <Route path='/profiles/:userId' element={<ProfilePage />} />
             <Route path='/conversations/:conversationId?' element={<ConversationsPage />} />
             <Route element={<RequireAdmin />}>

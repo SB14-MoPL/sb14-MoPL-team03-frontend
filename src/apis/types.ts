@@ -67,3 +67,20 @@ export type CursorResponseDirectMessageDto = Schemas['CursorResponseDirectMessag
 export type FindConversationsQuery = paths['/api/conversations']['get']['parameters']['query'];
 export type FindMessagesQuery =
   paths['/api/conversations/{conversationId}/direct-messages']['get']['parameters']['query'];
+export type ChatMessage = Schemas['ChatMessage'];
+export type Room = Schemas['Room'];
+export type RoomMember = Schemas['Member'];
+export type Playback = Schemas['Playback'];
+export type PlaybackCommand = Schemas['Command'];
+export type RoomState = Schemas['RoomState'];
+export type Admission = Schemas['Admission'];
+export type CursorResponseRoom = Schemas['CursorResponseRoom'];
+
+export type FindRoomsQuery = paths['/api/rooms']['get']['parameters']['query'];
+export type RoomCreateRequest = paths['/api/rooms']['post']['requestBody']['content']['application/json'];
+export type RoomQueueLoadRequest =
+  paths['/api/rooms/{roomId}/queue']['put']['requestBody']['content']['application/json'];
+export type RoomQueueAddRequest =
+  paths['/api/rooms/{roomId}/queue/items']['post']['requestBody']['content']['application/json'];
+export type RoomEnterRequest =
+  paths['/api/rooms/{roomId}/members']['post']['requestBody']['content']['application/json'];

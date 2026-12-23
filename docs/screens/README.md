@@ -9,14 +9,14 @@
 | [비밀번호 초기화](#비밀번호-초기화) | `/reset-password` | 로그인 전 | 완료 |
 | [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 완료 |
 | [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 |
-| [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (시청룸 제외) |
+| [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 완료 |
 | [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 완료 |
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 완료 |
-| [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 준비 중 |
+| [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 완료 |
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 완료 |
 | [메시지](#메시지) | `/conversations`, `/conversations/:conversationId` | 회원 | 완료 |
 | [사용자 관리](#사용자-관리) | `/admin/users` | 관리자 | 완료 |
-| [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 일부 (공개 채팅 제외) |
+| [공통 헤더와 메뉴](#공통-헤더와-메뉴) | 로그인한 모든 화면 | 회원 | 완료 |
 
 `/`는 `/contents`로 보냅니다. 로그인하지 않고 회원 화면을 열면 `/sign-in`으로, 관리자가 아닌데 관리자 화면을 열면 `/contents`로 보냅니다.
 
@@ -60,13 +60,13 @@
 ## 작품 상세
 
 - 코드: `src/pages/content-detail`
-- API: `GET /api/contents/{contentId}`, `GET`·`POST /api/reviews`, `PATCH`·`DELETE /api/reviews/{reviewId}`, `GET /api/contents/{contentId}/playlists`(`view=DETAIL`)
+- API: `GET /api/contents/{contentId}`, `GET`·`POST /api/reviews`, `PATCH`·`DELETE /api/reviews/{reviewId}`, `GET /api/contents/{contentId}/playlists`(`view=DETAIL`), `GET`·`POST /api/rooms`, `POST /api/rooms/{roomId}/members`
 - 상태: 불러오는 중, 상세, 오류. 리뷰 창은 목록, 작성·수정, 삭제 확인을 오갑니다. 관련 플레이리스트는 불러오는 중, 목록, 없음, 검색 결과 없음, 오류가 따로 있습니다.
 - 리뷰 작성자를 누르면 [프로필 팝업](#프로필)이 열립니다.
 - 내 리뷰는 `myReview`로 받아 목록 맨 위에 따로 보여줍니다. 내 리뷰가 있으면 작성 버튼이 없습니다.
 - 관련 플레이리스트는 제목과 작성자로 찾고, 관련도순(좋아요에서 싫어요를 뺀 순서)이 기본입니다. 정해진 높이 안에서 5개씩 이어서 불러옵니다. 제목 옆에는 검색과 상관없이 전체 개수를 보여줍니다.
 - 관리자는 다른 회원의 리뷰도 수정하고 삭제할 수 있습니다.
-- 남은 일: 활성 시청룸(`GET`·`POST /api/rooms`)
+- 활성 시청룸을 보여주고, 여기서 시청룸을 만들거나 입장합니다. 거절되면 이유를 창으로 알립니다.
 
 ## 플레이리스트
 
@@ -92,7 +92,20 @@
 
 ## 시청룸
 
-- API: `/api/rooms/{roomId}` 아래 전체. 재생, 채팅, 참여자 변경은 WebSocket입니다.
+- 코드: `src/pages/room`. 만들기와 입장 거절 안내는 `src/components`에 있습니다.
+- API: `GET /api/rooms/{roomId}`, `POST /api/rooms/{roomId}/members`, `DELETE /api/rooms/{roomId}/members/me`, `POST /api/rooms/{roomId}/close`, `PUT /api/rooms/{roomId}/queue`, `POST`·`DELETE /api/rooms/{roomId}/queue/items`, `GET /api/contents/{contentId}/playlists?view=ROOM`, WebSocket `/pub/rooms/{roomId}/playback`, `/sub/rooms/{roomId}/events`, `/pub`·`/sub/rooms/{roomId}/chat`
+- 상태: 입장 전, 불러오는 중, 방 화면, 방장 재접속 대기, 나가기·종료 확인, 오류
+- 이 창의 참여 정보는 `src/stores/roomStore.ts`에, 방 상태는 Query 캐시에 있습니다. 이벤트는 `roomEvents.ts`가 버전 순서대로 반영하고, 버전이 비면 방 상태를 다시 조회합니다. 조회하지 못하면 보던 화면 위에 안내와 다시 시도 버튼을 보여줍니다.
+- 새로고침하거나 연결이 끊기면 참여자는 퇴장되고, 같은 주소에서 직접 다시 입장합니다. 방장은 자동으로 돌아옵니다. 창을 닫았다면 30초 안에 같은 방에 입장하면 됩니다. 직접 끝냈거나 종료된 방에는 자동으로 돌아가지 않고, 돌아가지 못하면 직접 입장하는 안내로 바뀝니다.
+- 방장의 연결이 끊기면 영상을 멈추고 남은 시간을 보여줍니다. 30초 안에 돌아오면 끊긴 위치부터 이어지고, 돌아오지 않으면 방이 끝납니다.
+- 채팅은 저장하지 않아 입장한 뒤의 메시지만 보입니다. 입장과 퇴장 안내는 참여자 목록이 바뀐 것을 보고 화면에서 만듭니다.
+- 다른 화면으로 가려면 나갈지 먼저 묻습니다. 로그아웃은 묻지 않습니다.
+- 나가기와 방 종료는 성공했거나 방이 이미 끝났을 때(404, 410, 퇴장은 409도)만 화면을 옮깁니다. 다른 오류면 방에 남아 이유를 알립니다.
+- 입장 응답이 오기 전에 다시 연결되거나 로그인이 바뀌면 그 응답은 버립니다.
+- 재생 조작은 방장만 하고, 방장의 플레이어도 서버가 보낸 상태를 따릅니다. 현재 위치는 `playback.ts`가 서버 시각으로 계산하고, 5초마다 확인해 3초 넘게 어긋나면 맞춥니다.
+- 영상이 끝나면 방장의 화면이 `ENDED`를 보냅니다. 거절돼도 되풀이하지 않고, 다시 재생하거나 옮긴 뒤의 끝에서 다시 보냅니다.
+- 재생 명령은 `commandId`가 같은 응답이 올 때까지 다음 조작을 막습니다. 5초 동안 응답이 없으면 방 상태를 다시 조회하고 풉니다.
+- 재생을 요청했는데 3초 안에 시작되지 않거나 브라우저가 자동 재생을 막으면, 플레이어 위에 이 기기에서만 재생을 시작하는 버튼을 보여줍니다.
 
 ## 프로필
 
@@ -125,9 +138,12 @@
 
 ## 공통 헤더와 메뉴
 
-- 코드: `src/layouts`
-- API: `POST /api/auth/sign-out`, `GET /api/notifications`, `POST /api/notifications/read-all`, `GET /api/sse`
+- 코드: `src/layouts`, 공개 채팅은 `src/layouts/public-chat`
+- API: `POST /api/auth/sign-out`, `GET /api/notifications`, `POST /api/notifications/read-all`, `GET /api/sse`, `GET /api/public-chats`, `GET`·`POST /api/rooms`, `POST /api/rooms/{roomId}/members`, WebSocket `/pub`·`/sub/public-chats/{type}`
 - 알림함 상태: 불러오는 중, 목록, 이어서 불러오는 중, 결과 없음, 오류
 - 알림함을 열면 목록을 다시 불러와 거기까지 읽음으로 바꿉니다. 여는 조회 중이나 연 뒤에 온 알림은 다시 열 때까지 안 읽음으로 남습니다. 읽음으로 바꾸지 못하면 알리고 다시 열 때 다시 시도합니다. 알림은 눌러도 이동하지 않습니다.
+- 공개 채팅은 왼쪽 아래 버튼으로 열고 유형(영화, TV 시리즈, 스포츠)마다 대화가 따로입니다. 상태: 불러오는 중, 대화, 대화 없음, 오류
+- 지난 대화는 열 때 한 번에 불러오고, 이후 받은 메시지와 ID로 겹치지 않게 합칩니다. 첫 조회 중에 연결되면 끝난 뒤 한 번 더 조회합니다. 쓰다 만 글은 창을 닫거나 유형을 바꾸면 지워집니다.
+- 그 유형의 활성 시청룸에 바로 입장하거나, 작품을 골라 방을 만듭니다. 방에 들어가면 채팅은 닫힙니다.
+- 시청룸 안에서는 영상을 가리지 않게 방 왼쪽에 붙여 엽니다. 좁은 화면에서는 아래에 붙입니다. 활성 시청룸은 보여주지 않습니다.
 - 좁은 화면에서는 왼쪽 메뉴를 서랍으로 엽니다. 와이어프레임에는 모바일 화면이 없어 따로 정한 모양입니다.
-- 남은 일: 공개 채팅(`GET /api/public-chats`, `GET /api/rooms`, WebSocket)

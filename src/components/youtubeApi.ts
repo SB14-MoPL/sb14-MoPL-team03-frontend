@@ -4,6 +4,8 @@ export interface YouTubePlayer {
   pauseVideo: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   getCurrentTime: () => number;
+  /** -1 시작 전, 0 끝남, 1 재생 중, 2 멈춤, 3 불러오는 중, 5 준비됨 */
+  getPlayerState: () => number;
   destroy: () => void;
 }
 
@@ -15,6 +17,8 @@ interface YouTubePlayerOptions {
   events?: {
     onReady?: (event: {target: YouTubePlayer}) => void;
     onStateChange?: (event: {target: YouTubePlayer; data: number}) => void;
+    /** 브라우저가 자동 재생을 막았다. 알려 주지 않는 브라우저도 있다. */
+    onAutoplayBlocked?: () => void;
     onError?: (event: {data: number}) => void;
   };
 }

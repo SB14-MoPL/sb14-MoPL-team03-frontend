@@ -145,6 +145,10 @@ export const broadcast = inAllTabs('broadcast', ({destination, body}: {destinati
   sendToSubscribers(destination, body),
 );
 
+/** 이 탭에 열려 있는 연결인지 */
+export const isConnected = (connectionId: string) =>
+  [...connections].some(connection => connection.connectionId === connectionId);
+
 /** 이 탭에서 그 회원이 destination을 구독하고 있는지 */
 export function isSubscribed(userId: string, destination: string) {
   return [...connections].some(
