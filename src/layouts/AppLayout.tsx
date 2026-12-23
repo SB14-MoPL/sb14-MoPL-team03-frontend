@@ -1,6 +1,6 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import clsx from 'clsx';
-import {useEffect, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Link, useLocation} from 'react-router';
 import logoIcon from '@/assets/icons/logo.svg';
 import menuIcon from '@/assets/icons/menu.svg';
@@ -20,10 +20,16 @@ export default function AppLayout() {
   const user = useAuthStore(state => state.user);
   useConversationUpdates();
   const membership = useMembership();
-  const {key: locationKey} = useLocation();
+  const {key: locationKey, pathname} = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
   const [isFolded, setIsFolded] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isContentFormOpen, setIsContentFormOpen] = useState(false);
+
+  // 본문은 창이 아니라 main이 스크롤된다. 앞 화면에서 내린 만큼 다음 화면이 내려가 있지 않게 맨 위로 올린다.
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [pathname]);
 
   // 서랍을 연 채 화면이 넓어지면(md) 닫는다. 넓은 화면에서는 왼쪽 메뉴를 쓴다.
   useEffect(() => {
@@ -83,7 +89,7 @@ export default function AppLayout() {
         <div className='flex min-w-0 flex-1 flex-col-reverse xl:flex-row'>
           {/* 다른 화면으로 가거나 시청룸에 드나들면 새로 만들어 닫는다. */}
           <PublicChat key={membership?.membershipId ?? locationKey} isInRoom={membership !== null} />
-          <main className='min-h-0 min-w-0 flex-1 overflow-y-auto'>
+          <main ref={mainRef} className='min-h-0 min-w-0 flex-1 overflow-y-auto'>
             <PageOutlet />
           </main>
         </div>
