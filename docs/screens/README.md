@@ -10,7 +10,7 @@
 | [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 준비 중 |
 | [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 (관리자 기능 제외) |
 | [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (작품 정보와 리뷰) |
-| [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 준비 중 |
+| [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 완료 |
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 준비 중 |
 | [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 준비 중 |
 | [프로필](#프로필) | `/profiles/:userId` | 회원 | 준비 중 |
@@ -61,7 +61,13 @@
 
 ## 플레이리스트
 
-- API: `GET`·`POST /api/playlists`, `POST /api/videos/preview`, `GET /api/contents`
+- 코드: `src/pages/playlists`, 만들기 창은 `src/pages/content-detail/CreatePlaylistDialog.tsx`, 카드는 `src/components/PlaylistCard.tsx`
+- API: `GET`·`POST /api/playlists`, `GET /api/contents/{contentId}/playlists`(`view=TAB`), `POST /api/videos/preview`
+- 상태: 불러오는 중, 목록, 이어서 불러오는 중, 이어서 불러오기 실패, 결과 없음, 오류
+- 작품별로 묶어 4개씩 보여주고, 묶음마다 옆으로 스크롤하면 5개씩 이어서 불러옵니다. 작품 순서는 고정이고 정렬은 묶음 안에만 적용됩니다.
+- 유형, 검색어(플레이리스트 제목·작품 제목·작성자), 정렬(최신순·좋아요순)을 바꾸면 처음부터 다시 불러옵니다.
+- 만들기 버튼은 작품 상세에만 있습니다. 보고 있는 작품에 연결되고, 첫 영상의 링크를 확인해야 만들 수 있습니다.
+- Mock에서 `https://youtu.be/dQ1moplLOCK`은 재생할 수 없는 영상입니다. 다른 유튜브 링크는 모두 쓸 수 있습니다.
 
 ## 플레이리스트 상세
 
