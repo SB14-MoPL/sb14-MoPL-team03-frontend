@@ -3,6 +3,8 @@ import {loadYouTubeApi, type YouTubePlayer} from './youtubeApi';
 
 const ENDED = 0;
 const PLAYING = 1;
+/** 영상이 아니라 플레이어에서 난 오류. 다시 만들면 재생될 수 있다. */
+const PLAYER_ERROR = 5;
 
 /** YouTube 오류 코드의 이유. https://developers.google.com/youtube/iframe_api_reference#onError */
 function describeError(code: number) {
@@ -55,6 +57,10 @@ export function useYouTubePlayer({videoId, playerVars, onEnded, onPlaying, onAut
             onAutoplayBlocked: () => !isClosed && handleAutoplayBlocked(),
             onError: ({data}) => {
               if (isClosed) return;
+              if (data === PLAYER_ERROR) {
+                setError('플레이어에 문제가 생겨 재생이 멈췄습니다. 다시 시도해 주세요.');
+                return;
+              }
               setError(`재생할 수 없는 영상입니다. ${describeError(data)}`);
               setIsUnplayable(true);
             },

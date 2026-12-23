@@ -199,6 +199,22 @@ test('중간에 들어온 참여자는 현재 위치부터 보고, 방장의 조
   expect(screen.getByText(/방장이 다른 영상을 고를 때까지/)).toBeInTheDocument();
 });
 
+test('영상이 아니라 플레이어에서 난 오류면 다시 시도해 이어 볼 수 있다', async () => {
+  createMinjiRoom();
+  signInAs('jisu@example.com');
+  const user = await open('민지 방 입장');
+  await waitFor(() => expect(lastPlayer().player.pauseVideo).toHaveBeenCalled());
+  const failed = lastPlayer();
+
+  act(() => failed.events.onError?.({data: 5}));
+  expect(await screen.findByText(/플레이어에 문제가 생겨/)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', {name: '다시 시도'}));
+
+  await waitFor(() => expect(lastPlayer()).not.toBe(failed));
+  expect(lastPlayer().videoId).toBe(failed.videoId);
+  expect(screen.queryByText(/플레이어에 문제가 생겨/)).not.toBeInTheDocument();
+});
+
 test('이벤트를 놓쳐 버전이 비면 방 상태를 다시 조회한다', async () => {
   const room = createMinjiRoom();
   signInAs('jisu@example.com');
