@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import {memo, useState} from 'react';
-import {usePublicChatHistory} from '@/apis/publicChats';
+import {usePublicChatHistory, useReloadPublicChatHistory} from '@/apis/publicChats';
 import type {ChatMessage, ContentType} from '@/apis/types';
 import Avatar from '@/components/Avatar';
 import ChatForm from '@/components/ChatForm';
@@ -19,13 +19,14 @@ interface PublicChatPanelProps {
 /** 한 유형의 대화와 입력칸. 유형이 바뀌면 key로 새로 만들어 쓰다 만 글까지 지운다. */
 export default function PublicChatPanel({type, formLabel, className}: PublicChatPanelProps) {
   const {data: history, isPending, error, refetch} = usePublicChatHistory(type);
+  const reloadHistory = useReloadPublicChatHistory(type);
   const [received, setReceived] = useState<ChatMessage[]>([]);
   const messages = mergeMessages(history ?? [], received);
 
   useSubscription<ChatMessage>(
     `/sub/public-chats/${type}`,
     message => setReceived(current => [...current, message]),
-    () => void refetch(),
+    () => void reloadHistory(),
   );
 
   return (
