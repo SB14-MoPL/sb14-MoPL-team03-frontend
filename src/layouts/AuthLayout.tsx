@@ -1,5 +1,6 @@
-import {Link, Outlet} from 'react-router';
+import {Link} from 'react-router';
 import logoIcon from '@/assets/icons/logo.svg';
+import PageOutlet from './PageOutlet';
 
 const BACKGROUND = [
   'radial-gradient(circle at 8% 0, #0e1a22, transparent 42%)',
@@ -14,7 +15,7 @@ export default function AuthLayout() {
         <img src={logoIcon} alt='' className='size-9' />
       </Link>
       <main className='mx-auto flex w-full max-w-[540px] flex-col gap-10 px-5 pt-26 pb-15 md:gap-14'>
-        <Outlet />
+        <PageOutlet />
       </main>
     </div>
   );

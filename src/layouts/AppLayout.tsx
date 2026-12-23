@@ -1,7 +1,7 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import clsx from 'clsx';
-import {useState} from 'react';
-import {Link, Outlet} from 'react-router';
+import {useEffect, useState} from 'react';
+import {Link} from 'react-router';
 import {toast} from 'sonner';
 import bellIcon from '@/assets/icons/bell.svg';
 import logoIcon from '@/assets/icons/logo.svg';
@@ -9,6 +9,7 @@ import menuIcon from '@/assets/icons/menu.svg';
 import plusIcon from '@/assets/icons/plus.svg';
 import {useAuthStore} from '@/stores/authStore';
 import NavMenu from './NavMenu';
+import PageOutlet from './PageOutlet';
 import ProfileMenu from './ProfileMenu';
 
 const showComingSoon = () => toast('준비 중인 기능입니다.');
@@ -18,6 +19,16 @@ export default function AppLayout() {
   const user = useAuthStore(state => state.user);
   const [isFolded, setIsFolded] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  // 서랍을 연 채 화면이 넓어지면(md) 닫는다. 넓은 화면에서는 왼쪽 메뉴를 쓴다.
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    const wide = window.matchMedia('(min-width: 48rem)');
+    const close = () => setIsDrawerOpen(false);
+    wide.addEventListener('change', close);
+    return () => wide.removeEventListener('change', close);
+  }, [isDrawerOpen]);
+
   if (!user) return null;
 
   return (
@@ -67,7 +78,7 @@ export default function AppLayout() {
           <NavMenu user={user} isFolded={isFolded} />
         </aside>
         <main className='min-w-0 flex-1 overflow-y-auto'>
-          <Outlet />
+          <PageOutlet />
         </main>
       </div>
 
