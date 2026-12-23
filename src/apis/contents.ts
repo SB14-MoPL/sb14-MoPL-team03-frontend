@@ -5,11 +5,11 @@ import type {ContentDetailDto, CursorResponseContentDto, FindContentsQuery} from
 
 type ContentsFilter = Pick<FindContentsQuery, 'typeEqual' | 'keywordLike' | 'sortBy' | 'sortDirection'>;
 
-export function useContents(filter: ContentsFilter) {
+export function useContents(filter: ContentsFilter, limit = 18) {
   return useInfiniteQuery({
-    queryKey: ['contents', 'list', filter],
+    queryKey: ['contents', 'list', filter, limit],
     queryFn: async ({pageParam, signal}) => {
-      const params: FindContentsQuery = {...filter, ...pageParam, limit: 18};
+      const params: FindContentsQuery = {...filter, ...pageParam, limit};
       return (await client.get<CursorResponseContentDto>('/api/contents', {params, signal})).data;
     },
     ...cursorPaging,
