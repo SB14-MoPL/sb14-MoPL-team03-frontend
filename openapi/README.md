@@ -38,7 +38,7 @@ npm run api:generate   # src/apis/generated/schema.ts 다시 만들기
 | `ConversationDto` | `lastMessage` → `lastestMessage` (원본 철자) |
 | `ContentDto` | `averageRating`은 null이 아닌 숫자이고, 리뷰가 없으면 0 |
 | `NotificationDto` | 원본의 `level` 유지 |
-| `UserProfileDto` | 원본 `UserDto` 필드에 v4 프로필 필드를 더했습니다. |
+| `UserProfileDto` | 원본 `UserDto` 필드에 v4 프로필 필드를 더하고 `email`은 뺐습니다. 다른 회원도 보는 응답이기 때문입니다. 본인 정보(`UserDto`, `JwtDto`)와 관리자 회원 목록에는 `email`이 있습니다. |
 | `WatchingSessionDto` | 원본 필드에 `roomId`를 더했습니다. 세션이 없으면 null입니다. |
 | 팔로우 수 | 원본처럼 숫자 하나를 돌려줍니다. |
 | 첫 DM | 원본처럼 `ConversationDto`를 돌려줍니다. |

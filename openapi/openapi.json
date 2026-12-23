@@ -6613,9 +6613,6 @@
             "type": "string",
             "format": "date-time"
           },
-          "email": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -6675,7 +6672,6 @@
         "required": [
           "id",
           "createdAt",
-          "email",
           "name",
           "profileImageUrl",
           "role",

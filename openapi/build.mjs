@@ -164,12 +164,14 @@ setBody('patch', '/api/users/{userId}/locked', 'UserLockUpdateRequest');
 setResponse('patch', '/api/users/{userId}/locked', '204', '성공');
 setResponse('patch', '/api/users/{userId}/role', '204', '성공');
 
-// 프로필: 원본 UserDto에 v4 프로필 필드를 더한다.
+// 프로필: 원본 UserDto에 v4 프로필 필드를 더한다. 다른 회원도 보는 응답이라 email은 뺀다.
 schemas.UserProfileDto = {
   ...schemas.UserProfileDto,
   properties: {...schemas.UserDto.properties, ...schemas.UserProfileDto.properties},
   required: [...new Set([...schemas.UserDto.required, ...schemas.UserProfileDto.required])],
 };
+delete schemas.UserProfileDto.properties.email;
+schemas.UserProfileDto.required = schemas.UserProfileDto.required.filter(key => key !== 'email');
 
 // 시청 세션: 원본 WatchingSessionDto(없으면 null)에 방 ID를 더한다.
 const watching = structuredClone(original.components.schemas.WatchingSessionDto);

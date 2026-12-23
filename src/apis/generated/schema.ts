@@ -1109,7 +1109,6 @@ export interface components {
             id: string;
             /** Format: date-time */
             createdAt: string;
-            email: string;
             name: string;
             profileImageUrl: string | null;
             /** @enum {string} */
