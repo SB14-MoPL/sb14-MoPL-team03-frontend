@@ -4,16 +4,19 @@ import {useEffect, useEffectEvent, useState} from 'react';
 import {useBlocker, useNavigate} from 'react-router';
 import {toast} from 'sonner';
 import {getErrorMessage} from '@/apis/client';
-import {roomStateKey, useLeaveRoom, useRoomState} from '@/apis/rooms';
-import type {RoomState} from '@/apis/types';
+import {roomStateKey, type RoomSnapshot, useLeaveRoom, useRoomState} from '@/apis/rooms';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
+import {ErrorState, Loading} from '@/components/ui/StateMessage';
 import {useSubscription} from '@/realtime/hooks';
 import {useAuthStore} from '@/stores/authStore';
 import {type Membership, useRoomStore} from '@/stores/roomStore';
 import MemberList from './MemberList';
+import PlaybackControls from './PlaybackControls';
+import QueuePanel from './QueuePanel';
 import RoomHeader from './RoomHeader';
+import RoomPlayer from './RoomPlayer';
 import {applyRoomEvent, type RoomEvent} from './roomEvents';
+import {usePlaybackControl} from './usePlaybackControl';
 
 interface RoomProps {
   membership: Membership;
@@ -30,6 +33,7 @@ export default function Room({membership, onLeave}: RoomProps) {
   const {data: state, error, refetch} = useRoomState(membership);
   const isHost = useAuthStore(({user}) => user?.id === state?.room.host.userId);
   const {mutate: leaveRoom, isPending: isLeaving} = useLeaveRoom();
+  const {send, isSending} = usePlaybackControl(membership, state?.version);
   const [isClosing, setIsClosing] = useState(false);
 
   const goToContents = () => onLeave(() => navigate('/contents'));
@@ -44,7 +48,7 @@ export default function Room({membership, onLeave}: RoomProps) {
     event => {
       if (event.type === 'CLOSED') return showClosed();
       // 이벤트가 잇달아 와도 앞의 것까지 반영한 상태에서 이어 간다.
-      const current = queryClient.getQueryData<RoomState>(queryKey);
+      const current = queryClient.getQueryData<RoomSnapshot>(queryKey);
       const next = current && applyRoomEvent(current, event);
       if (next) queryClient.setQueryData(queryKey, next);
       else void queryClient.invalidateQueries({queryKey});
@@ -79,6 +83,11 @@ export default function Room({membership, onLeave}: RoomProps) {
 
   if (!state) return error ? <ErrorState error={error} onRetry={() => void refetch()} /> : <Loading />;
 
+  // 영상이 끝난 것은 방장의 화면이 서버에 알린다.
+  const handleEnded = () => {
+    if (isHost && state.playback.state === 'PLAYING') send({action: 'ENDED'});
+  };
+
   const isMoving = blocker.state === 'blocked';
   const otherCount = state.members.length - 1;
   const closeDescription = [
@@ -89,14 +98,23 @@ export default function Room({membership, onLeave}: RoomProps) {
 
   return (
     <div className='flex min-h-full flex-col lg:h-full lg:flex-row'>
-      <div className='flex min-w-0 flex-1 flex-col gap-3.5 px-5 pt-6 pb-8 lg:overflow-y-auto lg:pr-[34px] lg:pb-28 lg:pl-10'>
+      <div className='flex min-w-0 flex-1 flex-col gap-3.5 px-5 pt-6 pb-8 *:shrink-0 lg:overflow-y-auto lg:pr-[34px] lg:pb-28 lg:pl-10'>
         <RoomHeader
           state={state}
           isHost={isHost}
           isLeaving={isLeaving}
           onLeave={() => (isHost ? setIsClosing(true) : leave(() => navigate('/contents')))}
         />
-        <Empty>영상 재생은 준비 중입니다.</Empty>
+        <RoomPlayer state={state} isHost={isHost} onEnded={handleEnded} />
+        <PlaybackControls
+          key={state.playback.itemId}
+          state={state}
+          isHost={isHost}
+          isSending={isSending}
+          onSend={send}
+          onEnded={handleEnded}
+        />
+        <QueuePanel state={state} membership={membership} isHost={isHost} isSending={isSending} onSend={send} />
       </div>
       <aside className='flex shrink-0 flex-col border-gray-800 max-lg:border-t max-lg:pb-28 lg:w-[340px] lg:border-l'>
         <MemberList state={state} />
