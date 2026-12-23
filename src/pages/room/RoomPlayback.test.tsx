@@ -331,6 +331,71 @@ test.each(['blocked', 'silent'] as const)(
   10_000,
 );
 
+const seekToEnd = () => {
+  const slider = screen.getByRole('slider', {name: '재생 위치'});
+  fireEvent.change(slider, {target: {value: 1000}}); // 같은 값이면 change가 나지 않는다
+  fireEvent.change(slider, {target: {value: slider.getAttribute('max')}});
+  fireEvent.pointerUp(slider);
+};
+
+test('영상이 끝난 순간 방이 바뀌어 거절되면 새 버전으로 한 번 더 알린다', async () => {
+  const {user, play, roomId} = await openWithVideo();
+  const versions: number[] = [];
+  interceptCommands(({action, expectedVersion}) => {
+    if (action !== 'ENDED') return false;
+    versions.push(expectedVersion);
+    // 끝났다고 알리는 순간 다른 회원이 들어와 버전이 오른다. 서버는 오래된 버전으로 거절한다.
+    if (versions.length === 1) addMember(roomId, createMember(findUser('하린'), 'VIEWER', null));
+    return false;
+  });
+  await user.click(play);
+  await screen.findByRole('button', {name: '일시정지'});
+  seekToEnd();
+
+  expect(await screen.findByText('영상이 끝났습니다', undefined, {timeout: 3000})).toBeInTheDocument();
+  expect(versions).toEqual([versions[0], versions[0]! + 1]);
+  expect(screen.queryByText(/그사이 방 상태가 바뀌었습니다/)).not.toBeInTheDocument();
+});
+
+test('다시 보낸 것도 오래된 버전으로 거절되면 더 보내지 않는다', async () => {
+  const {user, play} = await openWithVideo();
+  let endedCount = 0;
+  interceptCommands(({action, commandId}, connection) => {
+    if (action !== 'ENDED') return false;
+    endedCount += 1;
+    connection.send('/user/queue/room-control', {commandId, code: 'STALE_VERSION', message: '또 거절', version: 1});
+    return true;
+  });
+  await user.click(play);
+  await screen.findByRole('button', {name: '일시정지'});
+  seekToEnd();
+
+  expect(await screen.findByText('또 거절', undefined, {timeout: 3000})).toBeInTheDocument();
+  await wait(1700);
+  expect(endedCount).toBe(2);
+}, 10_000);
+
+test('거절된 사이 방장이 다른 곳으로 옮겼으면 다시 알리지 않는다', async () => {
+  const {user, play, roomId} = await openWithVideo();
+  let endedCount = 0;
+  interceptCommands((command, connection) => {
+    if (command.action !== 'ENDED') return false;
+    endedCount += 1;
+    const {version} = loadRooms().find(({room}) => room.id === roomId)!;
+    const seek = {commandId: 'seek', expectedVersion: version, action: 'SEEK', positionMs: 0} as const;
+    controlPlayback(roomId, connection.connectionId, seek);
+    return false;
+  });
+  await user.click(play);
+  await screen.findByRole('button', {name: '일시정지'});
+  seekToEnd();
+
+  await waitFor(() => expect(endedCount).toBe(1), {timeout: 2000});
+  await wait(1700);
+  expect(endedCount).toBe(1);
+  expect(screen.getByRole('button', {name: '일시정지'})).toBeEnabled();
+}, 10_000);
+
 test('영상이 끝난 것을 알린 명령이 거절돼도 되풀이하지 않고, 다시 옮기면 다음 끝에서 알린다', async () => {
   const {user, play} = await openWithVideo();
   let endedCount = 0;
@@ -343,12 +408,6 @@ test('영상이 끝난 것을 알린 명령이 거절돼도 되풀이하지 않�
   await user.click(play);
   await screen.findByRole('button', {name: '일시정지'});
 
-  const seekToEnd = () => {
-    const slider = screen.getByRole('slider', {name: '재생 위치'});
-    fireEvent.change(slider, {target: {value: 1000}}); // 같은 값이면 change가 나지 않는다
-    fireEvent.change(slider, {target: {value: slider.getAttribute('max')}});
-    fireEvent.pointerUp(slider);
-  };
   seekToEnd();
   await waitFor(() => expect(endedCount).toBe(1), {timeout: 2000});
   await wait(1700);

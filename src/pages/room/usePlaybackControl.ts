@@ -2,7 +2,7 @@ import {useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {roomStateKey, type RoomSnapshot} from '@/apis/rooms';
-import type {PlaybackCommand} from '@/apis/types';
+import type {Playback, PlaybackCommand} from '@/apis/types';
 import {useSubscription} from '@/realtime/hooks';
 import {publish, ROOM_CONTROL} from '@/realtime/realtimeClient';
 import type {Membership} from '@/stores/roomStore';
@@ -17,6 +17,17 @@ interface ControlError {
 /** 보냈으면 true, 앞 명령의 응답을 기다리는 중이거나 연결이 없어 보내지 못했으면 false */
 export type SendCommand = (command: Pick<PlaybackCommand, 'action' | 'itemId' | 'positionMs'>) => boolean;
 
+type Command = Parameters<SendCommand>[0];
+
+interface PendingCommand {
+  commandId: string;
+  timer: ReturnType<typeof setTimeout>;
+  command: Command;
+  /** 보낼 때의 재생. 재생하거나 옮길 때마다 changedAt이 바뀐다. */
+  playback: Playback;
+  isRetry: boolean;
+}
+
 /** 이만큼 응답이 없으면 놓친 것으로 보고 방 상태를 다시 조회한다. */
 const RESPONSE_TIMEOUT_MS = 5_000;
 
@@ -25,7 +36,7 @@ export function usePlaybackControl(membership: Membership) {
   const queryClient = useQueryClient();
   const queryKey = roomStateKey(membership);
   /** 응답을 기다리는 명령. 그동안 또 보내면 오래된 버전으로 거절되므로 조작을 막는다. */
-  const pendingRef = useRef<{commandId: string; timer: ReturnType<typeof setTimeout>}>(null);
+  const pendingRef = useRef<PendingCommand>(null);
   const [isSending, setIsSending] = useState(false);
 
   useEffect(() => () => clearTimeout(pendingRef.current?.timer), []);
@@ -47,24 +58,42 @@ export function usePlaybackControl(membership: Membership) {
     if (commandId) settle(commandId);
   };
 
-  useSubscription<ControlError>(ROOM_CONTROL, ({commandId, code, message}) => {
-    if (!code) return;
-    // 기다리기를 그만둔 앞 명령의 늦은 오류다. 상태는 그때 다시 조회했다.
-    if (commandId && !isResponse(commandId)) return;
-    toast.error(message || '요청을 처리하지 못했습니다. 다시 시도해 주세요.');
-    void reloadAndSettle(pendingRef.current?.commandId);
-  });
-
-  const send: SendCommand = command => {
+  const sendCommand = (command: Command, isRetry: boolean) => {
     const current = queryClient.getQueryData<RoomSnapshot>(queryKey);
     if (pendingRef.current || !current) return false;
     const commandId = crypto.randomUUID();
     const request: PlaybackCommand = {commandId, expectedVersion: current.version, ...command};
     if (!publish(`/pub/rooms/${membership.roomId}/playback`, request)) return false;
-    pendingRef.current = {commandId, timer: setTimeout(() => void reloadAndSettle(commandId), RESPONSE_TIMEOUT_MS)};
+    const timer = setTimeout(() => void reloadAndSettle(commandId), RESPONSE_TIMEOUT_MS);
+    pendingRef.current = {commandId, timer, command, playback: current.playback, isRetry};
     setIsSending(true);
     return true;
   };
+
+  /**
+   * 영상이 끝난 순간 참여자가 드나들면 ENDED가 오래된 버전으로 거절된다. 눌러서 보낸 명령이 아니라 다시 누를 수 없으므로,
+   * 다시 조회한 뒤에도 같은 재생이 이어지고 있으면 한 번만 더 보낸다.
+   */
+  const retryEnded = async ({commandId, command, playback}: PendingCommand) => {
+    await reloadAndSettle(commandId);
+    const latest = queryClient.getQueryData<RoomSnapshot>(queryKey)?.playback;
+    if (latest?.state === 'PLAYING' && latest.changedAt === playback.changedAt) sendCommand(command, true);
+  };
+
+  useSubscription<ControlError>(ROOM_CONTROL, ({commandId, code, message}) => {
+    if (!code) return;
+    // 기다리기를 그만둔 앞 명령의 늦은 오류다. 상태는 그때 다시 조회했다.
+    if (commandId && !isResponse(commandId)) return;
+    const pending = pendingRef.current;
+    if (pending?.command.action === 'ENDED' && code === 'STALE_VERSION' && !pending.isRetry) {
+      void retryEnded(pending);
+      return;
+    }
+    toast.error(message || '요청을 처리하지 못했습니다. 다시 시도해 주세요.');
+    void reloadAndSettle(pending?.commandId);
+  });
+
+  const send: SendCommand = command => sendCommand(command, false);
 
   return {send, isSending, settle};
 }
