@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {useParams} from 'react-router';
+import {useLocation, useParams} from 'react-router';
 import {useContent} from '@/apis/contents';
 import starIcon from '@/assets/icons/star.svg';
 import ContentTags from '@/components/ContentTags';
@@ -11,7 +11,9 @@ const PANEL = 'rounded-2xl border border-gray-900 bg-gray-800/40 px-5 py-6 md:px
 export default function ContentDetailPage() {
   const {contentId = ''} = useParams();
   const {data: content, isPending, error, refetch} = useContent(contentId);
-  const [isReviewOpen, setIsReviewOpen] = useState(false);
+  // 리뷰 창에서 프로필 팝업을 거쳐 다른 작품으로 가면 창이 닫히도록, 창을 연 위치를 기억한다.
+  const {key: locationKey} = useLocation();
+  const [reviewOpenedAt, setReviewOpenedAt] = useState<string>();
 
   if (isPending) return <Loading />;
   if (!content) return <ErrorState error={error} onRetry={() => void refetch()} />;
@@ -27,7 +29,7 @@ export default function ContentDetailPage() {
         <h1 className='text-header1-sb leading-snug text-gray-50'>{content.title}</h1>
         <button
           type='button'
-          onClick={() => setIsReviewOpen(true)}
+          onClick={() => setReviewOpenedAt(locationKey)}
           className='flex items-center gap-0.5 self-start py-1 text-caption1-m text-gray-300 underline underline-offset-3 hover:opacity-80'
         >
           <img src={starIcon} alt='평점' className='size-3.5' />
@@ -50,7 +52,9 @@ export default function ContentDetailPage() {
         </section>
       </div>
 
-      {isReviewOpen && <ReviewDialog content={content} onClose={() => setIsReviewOpen(false)} />}
+      {reviewOpenedAt === locationKey && (
+        <ReviewDialog content={content} onClose={() => setReviewOpenedAt(undefined)} />
+      )}
     </div>
   );
 }
