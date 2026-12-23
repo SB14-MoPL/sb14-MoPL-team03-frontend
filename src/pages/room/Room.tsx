@@ -34,7 +34,9 @@ export default function Room({membership, onLeave}: RoomProps) {
   const {data: state, error, isFetching, refetch} = useRoomState(membership);
   const isHost = useAuthStore(({user}) => user?.id === state?.room.host.userId);
   const {mutate: leaveRoom, isPending: isLeaving} = useLeaveRoom();
-  const {send, isSending} = usePlaybackControl(membership, state?.version);
+  const {send, isSending, settle} = usePlaybackControl(membership);
+  /** 끝났다고 알린 재생. 재생하거나 옮길 때마다 changedAt이 바뀐다. */
+  const endedAtRef = useRef('');
   const [isClosing, setIsClosing] = useState(false);
 
   const goToContents = () => navigate('/contents');
@@ -55,14 +57,15 @@ export default function Room({membership, onLeave}: RoomProps) {
 
   useSubscription<RoomEvent>(
     `/sub/rooms/${roomId}/events`,
-    event => {
+    async event => {
       if (event.type === 'CLOSED') return handleClosed();
       // 이벤트가 잇달아 와도 앞의 것까지 반영한 상태에서 이어 간다.
       const current = queryClient.getQueryData<RoomSnapshot>(queryKey);
       const next = current && applyRoomEvent(current, event);
-      if (next && next === current) return; // 이미 반영한 이벤트다. 다시 저장하면 동기화 실패 안내가 지워진다.
-      if (next) queryClient.setQueryData(queryKey, next);
-      else void queryClient.invalidateQueries({queryKey});
+      if (!next) await queryClient.invalidateQueries({queryKey});
+      // 이미 반영한 이벤트면 저장하지 않는다. 다시 저장하면 동기화 실패 안내가 지워진다.
+      else if (next !== current) queryClient.setQueryData(queryKey, next);
+      if (event.type === 'PLAYBACK') settle(event.commandId);
     },
     () => void queryClient.invalidateQueries({queryKey}),
   );
@@ -101,9 +104,11 @@ export default function Room({membership, onLeave}: RoomProps) {
 
   if (!state) return error ? <ErrorState error={error} onRetry={() => void refetch()} /> : <Loading />;
 
-  // 영상이 끝난 것은 방장의 화면이 서버에 알린다.
+  // 영상이 끝난 것은 방장의 화면이 서버에 알린다. 거절돼도 되풀이하지 않게 한 재생에서 한 번만 보낸다.
   const handleEnded = () => {
-    if (isHost && state.playback.state === 'PLAYING') send({action: 'ENDED'});
+    const {state: playbackState, changedAt} = state.playback;
+    if (!isHost || playbackState !== 'PLAYING' || endedAtRef.current === changedAt) return;
+    if (send({action: 'ENDED'})) endedAtRef.current = changedAt;
   };
 
   const isMoving = blocker.state === 'blocked';
