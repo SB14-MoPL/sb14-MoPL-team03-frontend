@@ -39,6 +39,7 @@ function asMember(
   request: Request,
   roomId: unknown,
   respond: (memberRequest: MemberRequest) => Response | Promise<Response>,
+  notMember = forbidden,
 ) {
   const requester = findRequester(request);
   if (!requester) return unauthorized();
@@ -49,7 +50,7 @@ function asMember(
   const member = room.members.find(
     candidate => candidate.user.userId === requester.id && candidate.membershipId === membershipId,
   );
-  return member ? respond({requester, room, member}) : forbidden();
+  return member ? respond({requester, room, member}) : notMember();
 }
 
 export const roomHandlers = [
@@ -103,10 +104,15 @@ export const roomHandlers = [
   ),
 
   http.delete('/api/rooms/:roomId/members/me', ({request, params}) =>
-    asMember(request, params.roomId, ({room, member}) => {
-      removeMember(room.room.id, member, 'HOST_LEFT');
-      return new HttpResponse(null, {status: 204});
-    }),
+    asMember(
+      request,
+      params.roomId,
+      ({room, member}) => {
+        removeMember(room.room.id, member, 'HOST_LEFT');
+        return new HttpResponse(null, {status: 204});
+      },
+      () => fail(409, 'MoplException', '오래된 참여 ID입니다.'),
+    ),
   ),
 
   http.post('/api/rooms/:roomId/close', ({request, params}) =>
