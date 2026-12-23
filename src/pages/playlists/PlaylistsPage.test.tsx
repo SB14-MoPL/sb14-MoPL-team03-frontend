@@ -61,6 +61,34 @@ test('유형과 정렬, 검색어를 바꾸면 처음부터 다시 불러온다'
   expect(await screen.findByText('플레이리스트가 없습니다.')).toBeInTheDocument();
 });
 
+test('이미 본 정렬이나 유형으로 돌아와도 첫 페이지와 처음 위치에서 시작한다', async () => {
+  signInAs('jisu@example.com');
+  const user = renderApp('/playlists');
+  await screen.findByRole('region', {name: '밤의 등대'});
+  const row = () => screen.getByRole('region', {name: '밤의 등대'}).querySelector('ul')!.parentElement!;
+  const readMore = async () => {
+    await waitFor(() => expect(titles('밤의 등대')).toHaveLength(5));
+    act(scrollToEnd);
+    await waitFor(() => expect(titles('밤의 등대')).toHaveLength(10));
+    row().scrollLeft = 500;
+  };
+
+  await readMore();
+  await user.selectOptions(screen.getByLabelText('정렬'), '좋아요순');
+  await waitFor(() => expect(titles('밤의 등대')[0]).toBe('촬영지 여행'));
+  await readMore();
+  await user.selectOptions(screen.getByLabelText('정렬'), '최신순');
+  await waitFor(() => expect(titles('밤의 등대')[0]).toBe('등대 예고편 모음'));
+  expect(titles('밤의 등대')).toHaveLength(5);
+  expect(row().scrollLeft).toBe(0);
+
+  await readMore();
+  await user.click(screen.getByRole('button', {name: '영화'}));
+  await waitFor(() => expect(groups()).toEqual(['밤의 등대', '여름의 끝']));
+  expect(titles('밤의 등대')).toHaveLength(5);
+  expect(row().scrollLeft).toBe(0);
+});
+
 test('불러오지 못하면 이유를 보여주고 다시 시도할 수 있다', async () => {
   server.use(
     http.get('/api/playlists', () => HttpResponse.json({message: '잠시 이용할 수 없습니다.'}, {status: 400}), {
