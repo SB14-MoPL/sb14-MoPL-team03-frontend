@@ -1,8 +1,9 @@
-import {type FormEvent, useState} from 'react';
+import {useState} from 'react';
 import {toast} from 'sonner';
 import {getErrorMessage} from '@/apis/client';
 import {useAddPlaylistItem, usePlaylistItems, useRemovePlaylistItem} from '@/apis/playlists';
 import type {PlaylistDto, PlaylistItemDto} from '@/apis/types';
+import AddVideoForm from '@/components/AddVideoForm';
 import {formatDuration} from '@/components/formatDuration';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -20,6 +21,7 @@ interface VideoSectionProps {
 /** 영상 목록과 작은 플레이어. 작성자와 관리자는 영상을 추가하고 뺄 수 있다. */
 export default function VideoSection({playlist, updatedAt, canEdit}: VideoSectionProps) {
   const query = usePlaylistItems(playlist, updatedAt);
+  const addItem = useAddPlaylistItem(playlist.id);
   const removeItem = useRemovePlaylistItem(playlist.id);
   const [playing, setPlaying] = useState<PlaylistItemDto>();
   const [removing, setRemoving] = useState<PlaylistItemDto>();
@@ -41,7 +43,21 @@ export default function VideoSection({playlist, updatedAt, canEdit}: VideoSectio
       <h2 className='text-title1-b'>
         영상 목록 <span className='text-gray-500'>{playlist.videoCount}</span>
       </h2>
-      {canEdit && <AddVideoForm playlistId={playlist.id} />}
+      {canEdit && (
+        <AddVideoForm
+          isPending={addItem.isPending}
+          error={addItem.error}
+          onReset={addItem.reset}
+          onAdd={(url, onAdded) =>
+            addItem.mutate(url, {
+              onSuccess: () => {
+                toast('영상을 추가했습니다.');
+                onAdded();
+              },
+            })
+          }
+        />
+      )}
       <InfiniteScroll query={query} className='-mx-3 mt-2.5 max-h-[440px] px-3'>
         <ul>
           {items.map(item => (
@@ -104,53 +120,5 @@ export default function VideoSection({playlist, updatedAt, canEdit}: VideoSectio
         />
       )}
     </section>
-  );
-}
-
-function AddVideoForm({playlistId}: {playlistId: string}) {
-  const {mutate: addItem, isPending, error, reset} = useAddPlaylistItem(playlistId);
-  const [link, setLink] = useState('');
-  const [inputError, setInputError] = useState('');
-  const message = inputError || (error && getErrorMessage(error));
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!link.trim()) return setInputError('유튜브 링크를 입력해 주세요.');
-    addItem(link.trim(), {
-      onSuccess: () => {
-        toast('영상을 추가했습니다.');
-        setLink('');
-      },
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className='mt-[18px]'>
-      <div className='flex items-center gap-2'>
-        <input
-          aria-label='추가할 유튜브 링크'
-          aria-invalid={!!message}
-          aria-describedby={message ? 'add-video-error' : undefined}
-          placeholder='유튜브 링크를 붙여 넣으세요'
-          value={link}
-          onChange={event => {
-            setLink(event.target.value);
-            setInputError('');
-            reset();
-          }}
-          readOnly={isPending}
-          maxLength={500}
-          className='h-[54px] min-w-0 flex-1 rounded-xl border-[1.5px] border-gray-800 bg-gray-900 px-5 text-body2-m text-gray-50 placeholder:text-gray-400 focus:border-pink-600 focus:outline-none'
-        />
-        <Button type='submit' disabled={isPending} className='h-[54px] rounded-xl px-[18px]'>
-          영상 추가
-        </Button>
-      </div>
-      {message && (
-        <p id='add-video-error' role='alert' className='mt-2 text-body3-m-150 text-pink-400'>
-          {message}
-        </p>
-      )}
-    </form>
   );
 }
