@@ -3,12 +3,12 @@ import clsx from 'clsx';
 import {useEffect, useState} from 'react';
 import {Link} from 'react-router';
 import {toast} from 'sonner';
-import bellIcon from '@/assets/icons/bell.svg';
 import logoIcon from '@/assets/icons/logo.svg';
 import menuIcon from '@/assets/icons/menu.svg';
 import plusIcon from '@/assets/icons/plus.svg';
 import {useAuthStore} from '@/stores/authStore';
 import NavMenu from './NavMenu';
+import NotificationPanel from './NotificationPanel';
 import PageOutlet from './PageOutlet';
 import ProfileMenu from './ProfileMenu';
 
@@ -61,9 +61,7 @@ export default function AppLayout() {
               <span className='max-md:sr-only'>콘텐츠 등록</span>
             </button>
           )}
-          <button type='button' aria-label='알림' onClick={showComingSoon}>
-            <img src={bellIcon} alt='' className='size-6' />
-          </button>
+          <NotificationPanel />
           <ProfileMenu user={user} />
         </div>
       </header>

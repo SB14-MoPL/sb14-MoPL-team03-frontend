@@ -19,3 +19,9 @@ export type CursorResponseReviewDto = Schemas['CursorResponseReviewDto'];
 
 export type FindContentsQuery = paths['/api/contents']['get']['parameters']['query'];
 export type FindReviewsQuery = paths['/api/reviews']['get']['parameters']['query'];
+
+export type NotificationDto = Schemas['NotificationDto'];
+export type CursorResponseNotificationDto = Schemas['CursorResponseNotificationDto'];
+export type FindNotificationsQuery = paths['/api/notifications']['get']['parameters']['query'];
+export type NotificationReadRequest =
+  paths['/api/notifications/read-all']['post']['requestBody']['content']['application/json'];
