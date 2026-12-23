@@ -1,7 +1,16 @@
 import type {Playback, PlaybackCommand, VideoDto} from '@/apis/types';
 import {getPositionMs} from '@/pages/room/playback';
 import {broadcast} from './realtime/stompServer';
-import {findOpenRooms, findWatching, loadRooms, type MockMember, type MockRoom, saveRooms, toMemberDtos} from './rooms';
+import {
+  findOpenRooms,
+  findWatching,
+  loadRooms,
+  type MockMember,
+  type MockRoom,
+  saveRooms,
+  toMemberDtos,
+  toRoomState,
+} from './rooms';
 
 // 방을 바꾸고 참여자에게 이벤트를 보낸다. HTTP 핸들러와 STOMP 채널이 함께 쓴다.
 
@@ -61,10 +70,14 @@ export const changeQueue = (roomId: string, change: (queue: MockRoom['queue']) =
 
 export const toQueueItem = (video: VideoDto) => ({id: crypto.randomUUID(), position: 0, video});
 
+const getDurationMs = ({queue, playback}: MockRoom) =>
+  (queue.find(({id}) => id === playback.itemId)?.video.durationSeconds ?? 0) * 1000;
+
 /** 명령을 반영한 재생 상태. 지금 할 수 없는 명령이면 undefined다. */
-function runCommand({queue, playback}: MockRoom, {action, itemId, positionMs}: PlaybackCommand) {
+function runCommand(room: MockRoom, {action, itemId, positionMs}: PlaybackCommand) {
+  const {queue, playback} = room;
   const index = queue.findIndex(({id}) => id === playback.itemId);
-  const durationMs = (queue[index]?.video.durationSeconds ?? 0) * 1000;
+  const durationMs = getDurationMs(room);
   const current = getPositionMs(playback, durationMs, Date.now());
   const selected = {itemId: playback.itemId, state: playback.state, positionMs: current};
   const target = {SELECT: queue.find(({id}) => id === itemId), PREVIOUS: queue[index - 1], NEXT: queue[index + 1]};
@@ -113,10 +126,46 @@ export function leaveOnSignOut(userId: string) {
   if (watching) removeMember(watching.room.room.id, watching.member, 'HOST_SIGNED_OUT');
 }
 
+const HOST_WAIT_MS = 30_000;
+
+/** 방장이 끊기면 영상을 멈추고 30초 동안 기다린다. */
+const waitForHost = (roomId: string) =>
+  changeRoom(roomId, 'HOST_AWAY', room => {
+    const durationMs = getDurationMs(room);
+    room.stateBeforeAway = room.playback.state;
+    room.playback = stamp({
+      itemId: room.playback.itemId,
+      state: 'WAITING',
+      positionMs: getPositionMs(room.playback, durationMs, Date.now()),
+    });
+    room.returnDeadline = new Date(Date.now() + HOST_WAIT_MS).toISOString();
+    Object.assign(
+      room.members.find(({role}) => role === 'HOST')!,
+      {state: 'WAITING', connectionId: null},
+    );
+    return {...toRoomState(room), version: room.version + 1};
+  });
+
+/** 기다리던 방장이 돌아왔다. 재생 중이었으면 끊긴 위치부터 이어진다. */
+export function returnHost(roomId: string, connectionId: string) {
+  const membershipId = crypto.randomUUID();
+  const room = changeRoom(roomId, 'HOST_BACK', target => {
+    const {itemId, positionMs} = target.playback;
+    target.playback = stamp({itemId, state: target.stateBeforeAway!, positionMs});
+    target.returnDeadline = null;
+    const host = target.members.find(({role}) => role === 'HOST')!;
+    Object.assign(host, {state: 'CONNECTED', connectionId, membershipId});
+    return {...toRoomState(target), version: target.version + 1};
+  });
+  return {room, host: room.members.find(member => member.membershipId === membershipId)!};
+}
+
+/** 참여자는 바로 퇴장하고, 방장은 기다린다. */
 export function handleDisconnect(connectionId: string) {
   for (const {room, members} of findOpenRooms()) {
     const member = members.find(candidate => candidate.connectionId === connectionId);
-    if (member) removeMember(room.id, member, 'HOST_DISCONNECTED');
+    if (member?.role === 'HOST') waitForHost(room.id);
+    else if (member) removeMember(room.id, member, '');
   }
 }
 
@@ -141,8 +190,11 @@ export function releaseConnection(connectionId: string) {
   releases.delete(connectionId);
 }
 
-/** 사라진 창의 참여자를 퇴장시킨다. */
+/** 방장이 30초 안에 돌아오지 않은 방을 끝내고, 사라진 창의 참여자를 퇴장시킨다. */
 export async function sweepRooms() {
+  for (const {room, returnDeadline} of findOpenRooms()) {
+    if (returnDeadline && Date.parse(returnDeadline) <= Date.now()) closeRoom(room.id, 'HOST_TIMEOUT');
+  }
   if (!navigator.locks) return;
   // 잠금보다 방을 먼저 읽어야 그사이 들어온 참여자를 사라졌다고 보지 않는다.
   const connectionIds = findOpenRooms().flatMap(({members}) => members.map(({connectionId}) => connectionId));

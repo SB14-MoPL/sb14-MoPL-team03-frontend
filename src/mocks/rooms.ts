@@ -1,4 +1,4 @@
-import type {ContentType, Room, RoomMember, RoomState, UserSummary} from '@/apis/types';
+import type {ChatMessage, ContentType, Room, RoomMember, RoomState, UserSummary} from '@/apis/types';
 import {db} from './db';
 import type {MockContent, MockUser} from './seed';
 
@@ -10,6 +10,8 @@ export interface MockRoom extends Omit<RoomState, 'room' | 'members'> {
   room: Omit<Room, 'displayTitle' | 'participantCount' | 'hostWaiting'>;
   contentType: ContentType;
   members: MockMember[];
+  /** 방장이 끊기기 전의 재생 상태. 돌아오면 되돌린다. */
+  stateBeforeAway?: RoomState['playback']['state'];
   isClosed: boolean;
 }
 
@@ -19,6 +21,13 @@ export const toUserSummary = ({id, name, profileImageUrl}: MockUser): UserSummar
   userId: id,
   name,
   profileImageUrl,
+});
+
+export const toChatMessage = (sender: MockUser, content: string): ChatMessage => ({
+  id: crypto.randomUUID(),
+  sender: toUserSummary(sender),
+  content,
+  createdAt: new Date().toISOString(),
 });
 
 export const createMember = (user: MockUser, role: RoomMember['role'], connectionId: string | null): MockMember => ({

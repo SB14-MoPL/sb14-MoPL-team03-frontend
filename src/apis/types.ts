@@ -39,6 +39,7 @@ export type FindReviewsQuery = paths['/api/reviews']['get']['parameters']['query
 export type FindPlaylistsQuery = paths['/api/playlists']['get']['parameters']['query'];
 export type FindPlaylistItemsQuery = paths['/api/playlists/{playlistId}/items']['get']['parameters']['query'];
 export type FindContentPlaylistsQuery = paths['/api/contents/{contentId}/playlists']['get']['parameters']['query'];
+export type ChatMessage = Schemas['ChatMessage'];
 export type Room = Schemas['Room'];
 export type RoomMember = Schemas['Member'];
 export type Playback = Schemas['Playback'];

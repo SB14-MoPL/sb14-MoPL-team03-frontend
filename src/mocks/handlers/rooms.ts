@@ -10,7 +10,16 @@ import type {
 import {db} from '../db';
 import {isConnected} from '../realtime/stompServer';
 import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
-import {addMember, changeQueue, closeRoom, holdConnection, removeMember, sweepRooms, toQueueItem} from '../roomActions';
+import {
+  addMember,
+  changeQueue,
+  closeRoom,
+  holdConnection,
+  removeMember,
+  returnHost,
+  sweepRooms,
+  toQueueItem,
+} from '../roomActions';
 import {
   createMember,
   createRoom,
@@ -117,7 +126,12 @@ export const roomHandlers = [
     const room = loadRooms().find(candidate => candidate.room.id === params.roomId);
     if (!room) return notFound();
     if (room.isClosed) return closed();
-    if (findWatching(requester.id)) return alreadyWatching();
+    const watching = findWatching(requester.id);
+    if (watching?.member.state === 'WAITING' && watching.room.room.id === room.room.id) {
+      const returned = returnHost(room.room.id, connectionId);
+      return HttpResponse.json(toAdmission(returned.room, returned.host, true));
+    }
+    if (watching) return alreadyWatching();
     const member = createMember(requester, 'VIEWER', connectionId);
     return HttpResponse.json(toAdmission(addMember(room.room.id, member), member));
   }),
