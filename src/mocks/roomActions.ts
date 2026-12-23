@@ -1,16 +1,21 @@
+import type {Playback, PlaybackCommand, VideoDto} from '@/apis/types';
+import {getPositionMs} from '@/pages/room/playback';
 import {broadcast} from './realtime/stompServer';
 import {findOpenRooms, findWatching, loadRooms, type MockMember, type MockRoom, saveRooms, toMemberDtos} from './rooms';
 
 // 방을 바꾸고 참여자에게 이벤트를 보낸다. HTTP 핸들러와 STOMP 채널이 함께 쓴다.
 
 /** 방을 고쳐 저장하고 이벤트를 보낸다. change는 이벤트의 payload를 돌려준다. */
-export function changeRoom(roomId: string, type: string, change: (room: MockRoom) => unknown) {
+export function changeRoom(roomId: string, type: string, change: (room: MockRoom) => unknown, extra = {}) {
   const rooms = loadRooms();
   const room = rooms.find(candidate => candidate.room.id === roomId)!;
   const payload = change(room);
   room.version += 1;
   saveRooms(rooms);
-  broadcast({destination: `/sub/rooms/${roomId}/events`, body: {type, roomId, version: room.version, payload}});
+  broadcast({
+    destination: `/sub/rooms/${roomId}/events`,
+    body: {type, roomId, version: room.version, payload, ...extra},
+  });
   return room;
 }
 
@@ -34,6 +39,73 @@ export function removeMember(roomId: string, member: MockMember, closeReason: st
     room.members = room.members.filter(({membershipId}) => membershipId !== member.membershipId);
     return toMemberDtos(room);
   });
+}
+
+const stamp = (playback: Pick<Playback, 'itemId' | 'state' | 'positionMs'>): Playback => {
+  const now = new Date().toISOString();
+  return {...playback, changedAt: now, serverTime: now};
+};
+
+/** 영상을 고르면 멈춘 상태로 준비한다. */
+const select = (itemId: string | undefined) =>
+  stamp(itemId ? {itemId, state: 'PAUSED', positionMs: 0} : {itemId: null, state: 'EMPTY', positionMs: 0});
+
+/** 방의 영상 목록을 바꾼다. 고른 영상이 없으면 첫 영상을 준비한다. */
+export const changeQueue = (roomId: string, change: (queue: MockRoom['queue']) => MockRoom['queue']) =>
+  changeRoom(roomId, 'QUEUE', room => {
+    room.queue = change(room.queue).map((item, i) => ({...item, position: i + 1}));
+    if (!room.queue.some(({id}) => id === room.playback.itemId)) room.playback = select(room.queue[0]?.id);
+    else room.playback.serverTime = new Date().toISOString();
+    return {queue: room.queue, playback: room.playback};
+  });
+
+export const toQueueItem = (video: VideoDto) => ({id: crypto.randomUUID(), position: 0, video});
+
+/** 명령을 반영한 재생 상태. 지금 할 수 없는 명령이면 undefined다. */
+function runCommand({queue, playback}: MockRoom, {action, itemId, positionMs}: PlaybackCommand) {
+  const index = queue.findIndex(({id}) => id === playback.itemId);
+  const durationMs = (queue[index]?.video.durationSeconds ?? 0) * 1000;
+  const current = getPositionMs(playback, durationMs, Date.now());
+  const selected = {itemId: playback.itemId, state: playback.state, positionMs: current};
+  const target = {SELECT: queue.find(({id}) => id === itemId), PREVIOUS: queue[index - 1], NEXT: queue[index + 1]};
+  if (action === 'SELECT' || action === 'PREVIOUS' || action === 'NEXT') {
+    return target[action] && select(target[action].id);
+  }
+  if (index === -1) return undefined;
+  switch (action) {
+    case 'PLAY':
+    case 'RESUME':
+      return stamp({...selected, state: 'PLAYING', positionMs: playback.state === 'ENDED' ? 0 : current});
+    case 'PAUSE':
+      return stamp({...selected, state: 'PAUSED'});
+    case 'ENDED':
+      return stamp({...selected, state: 'ENDED', positionMs: durationMs});
+    case 'SEEK':
+      if (positionMs === undefined) return undefined;
+      return stamp({...selected, positionMs: Math.min(positionMs, durationMs)});
+  }
+}
+
+/** 재생 명령을 처리한다. 거절하면 오류를 돌려준다. */
+export function controlPlayback(roomId: string, connectionId: string, command: PlaybackCommand) {
+  const room = loadRooms().find(candidate => candidate.room.id === roomId);
+  const reject = (code: string, message: string) => ({
+    commandId: command.commandId,
+    code,
+    message,
+    version: room?.version ?? 0,
+  });
+  if (!room || room.isClosed) return reject('ROOM_CLOSED', '종료된 시청룸입니다.');
+  const member = room.members.find(candidate => candidate.connectionId === connectionId);
+  if (!member) return reject('NOT_MEMBER', '시청룸에 참여하고 있지 않습니다.');
+  if (member.role !== 'HOST') return reject('NOT_HOST', '방장만 조작할 수 있습니다.');
+  if (command.expectedVersion !== room.version) {
+    return reject('STALE_VERSION', '그사이 방 상태가 바뀌었습니다. 다시 시도해 주세요.');
+  }
+  const playback = runCommand(room, command);
+  if (!playback) return reject('INVALID_PAYLOAD', '올바른 요청이 아닙니다.');
+  changeRoom(roomId, 'PLAYBACK', target => (target.playback = playback), {commandId: command.commandId});
+  return undefined;
 }
 
 export function leaveOnSignOut(userId: string) {

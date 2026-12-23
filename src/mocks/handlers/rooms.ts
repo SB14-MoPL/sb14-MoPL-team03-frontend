@@ -1,9 +1,16 @@
 import {http, HttpResponse} from 'msw';
-import type {Admission, CursorResponseRoom, RoomCreateRequest, RoomEnterRequest} from '@/apis/types';
+import type {
+  Admission,
+  CursorResponseRoom,
+  RoomCreateRequest,
+  RoomEnterRequest,
+  RoomQueueAddRequest,
+  RoomQueueLoadRequest,
+} from '@/apis/types';
 import {db} from '../db';
 import {isConnected} from '../realtime/stompServer';
 import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
-import {addMember, closeRoom, holdConnection, removeMember, sweepRooms} from '../roomActions';
+import {addMember, changeQueue, closeRoom, holdConnection, removeMember, sweepRooms, toQueueItem} from '../roomActions';
 import {
   createMember,
   createRoom,
@@ -17,6 +24,7 @@ import {
   toRoomState,
 } from '../rooms';
 import type {MockUser} from '../seed';
+import {checkLink} from '../videos';
 
 const invalid = () => fail(400, 'MethodArgumentNotValidException', '올바른 입력이 아닙니다.');
 const alreadyWatching = () => fail(409, 'MoplException', '이미 시청룸에 참여 중입니다.');
@@ -51,6 +59,22 @@ function asMember(
   );
   return member ? respond({requester, room, member}) : forbidden();
 }
+
+/** 방장이 영상 목록을 바꾸는 API. 바꾼 방의 상태를 돌려준다. */
+const asHost = (
+  request: Request,
+  roomId: unknown,
+  expectedVersion: number,
+  change: (memberRequest: MemberRequest) => MockRoom | Response,
+) =>
+  asMember(request, roomId, memberRequest => {
+    if (memberRequest.member.role !== 'HOST') return forbidden();
+    if (memberRequest.room.version !== expectedVersion) {
+      return fail(409, 'MoplException', '그사이 방 상태가 바뀌었습니다. 다시 시도해 주세요.');
+    }
+    const result = change(memberRequest);
+    return result instanceof Response ? result : HttpResponse.json(toRoomState(result));
+  });
 
 export const roomHandlers = [
   http.get('/api/rooms', async ({request}) => {
@@ -116,4 +140,36 @@ export const roomHandlers = [
       return new HttpResponse(null, {status: 204});
     }),
   ),
+
+  http.put('/api/rooms/:roomId/queue', async ({request, params}) => {
+    const {playlistId, expectedVersion} = (await request.json()) as RoomQueueLoadRequest;
+    return asHost(request, params.roomId, expectedVersion, ({room}) => {
+      const playlist = db.playlists.find(({id}) => id === playlistId);
+      if (playlist?.contentId !== room.room.contentId) return notFound();
+      return changeQueue(room.room.id, () => playlist.items.map(({video}) => toQueueItem(video)));
+    });
+  }),
+
+  http.post('/api/rooms/:roomId/queue/items', async ({request, params}) => {
+    const {url, expectedVersion} = (await request.json()) as RoomQueueAddRequest;
+    return asHost(request, params.roomId, expectedVersion, ({room}) => {
+      const {video, error} = checkLink(url);
+      if (!video) return error;
+      if (room.queue.some(item => item.video.youtubeVideoId === video.youtubeVideoId)) {
+        return fail(409, 'MoplException', '이미 재생 목록에 있는 영상입니다.');
+      }
+      return changeQueue(room.room.id, queue => [...queue, toQueueItem(video)]);
+    });
+  }),
+
+  http.delete('/api/rooms/:roomId/queue/items/:itemId', ({request, params}) => {
+    const expectedVersion = Number(new URL(request.url).searchParams.get('expectedVersion'));
+    return asHost(request, params.roomId, expectedVersion, ({room}) => {
+      if (!room.queue.some(({id}) => id === params.itemId)) return notFound();
+      if (room.playback.itemId === params.itemId) {
+        return fail(409, 'MoplException', '선택한 영상은 다른 영상을 고른 뒤에 뺄 수 있습니다.');
+      }
+      return changeQueue(room.room.id, queue => queue.filter(({id}) => id !== params.itemId));
+    });
+  }),
 ];
