@@ -43,8 +43,13 @@ export default function ProfileEditDialog({profile, onClose}: {profile: UserProf
     );
   };
 
+  // 저장 중에 닫으면 결과를 알 수 없으므로 끝날 때까지 열어 둔다.
+  const handleClose = () => {
+    if (!isPending) onClose();
+  };
+
   return (
-    <Dialog title='프로필 수정' onClose={onClose}>
+    <Dialog title='프로필 수정' onClose={handleClose}>
       <form onSubmit={handleSubmit} noValidate className='flex flex-col gap-5'>
         <div className='flex items-center gap-3'>
           <Avatar imageUrl={previewUrl ?? profile.profileImageUrl} className='size-[110px]' />
@@ -76,7 +81,7 @@ export default function ProfileEditDialog({profile, onClose}: {profile: UserProf
           </p>
         )}
         <div className='flex justify-end gap-2'>
-          <Button variant='secondary' onClick={onClose}>
+          <Button variant='secondary' onClick={handleClose} disabled={isPending}>
             취소
           </Button>
           <Button type='submit' disabled={isPending}>
