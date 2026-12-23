@@ -5,7 +5,7 @@ import type {Playback, PlaylistItemDto, RoomMember, RoomState} from '@/apis/type
 export type RoomEvent = {roomId: string; version: number} & (
   | {type: 'MEMBERS'; payload: RoomMember[]}
   | {type: 'QUEUE'; payload: {queue: PlaylistItemDto[]; playback: Playback}}
-  | {type: 'PLAYBACK'; payload: Playback}
+  | {type: 'PLAYBACK'; payload: Playback; commandId?: string}
   | {type: 'HOST_AWAY' | 'HOST_BACK'; payload: RoomState}
   | {type: 'CLOSED'; payload: {reason: string; closedAt: string}}
 );

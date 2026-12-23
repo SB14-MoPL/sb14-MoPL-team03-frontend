@@ -1,8 +1,9 @@
 import {act, screen, waitFor, within} from '@testing-library/react';
+import {http, HttpResponse} from 'msw';
 import {afterEach, expect, test, vi} from 'vitest';
 import {db} from '@/mocks/db';
 import {renderApp, signInAs} from '@/test/renderApp';
-import {scrollToEnd} from '@/test/setup';
+import {scrollToEnd, server} from '@/test/setup';
 
 const open = (title: string) => renderApp(`/playlists/${db.playlists.find(playlist => playlist.title === title)!.id}`);
 const videos = () =>
@@ -60,6 +61,45 @@ test('영상을 추가하고 빼며, 중복 영상과 마지막 영상은 이유
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
+test('상세만 다시 불러오지 못해도 영상 수가 맞고 영상을 뺄 수 있다', async () => {
+  signInAs('jisu@example.com');
+  const user = open('1화 하이라이트');
+  const link = await screen.findByLabelText('추가할 유튜브 링크');
+  server.use(http.get('/api/playlists/:playlistId', () => HttpResponse.json({message: '실패'}, {status: 400})));
+
+  await user.click(link);
+  await user.paste('https://youtu.be/dQ1mopl0001');
+  await user.click(screen.getByRole('button', {name: '영상 추가'}));
+  await waitFor(() => expect(videos()).toHaveLength(2));
+  expect(screen.getByRole('heading', {name: '영상 목록 2'})).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', {name: '1화 요약 빼기'}));
+  await user.click(screen.getByRole('button', {name: '빼기'}));
+  await waitFor(() => expect(videos()).toEqual(['등대 메이킹 필름 미리보기']));
+  await user.click(await screen.findByRole('button', {name: '등대 메이킹 필름 빼기'}));
+  expect(screen.getByRole('dialog', {name: '마지막 영상은 뺄 수 없습니다'})).toBeInTheDocument();
+});
+
+test('긴 목록에 영상을 추가하면 끝까지 불러와 새 영상을 보여준다', async () => {
+  const {items} = db.playlists.find(({title}) => title === '1화 하이라이트')!;
+  for (let position = 2; position <= 18; position++) {
+    items.push({...items[0]!, id: `item-${position}`, position});
+  }
+  signInAs('jisu@example.com');
+  const user = open('1화 하이라이트');
+  const link = await screen.findByLabelText('추가할 유튜브 링크');
+  expect(videos()).toHaveLength(5);
+  const list = screen.getAllByRole('button', {name: / 미리보기$/})[0]!.closest('ul')!.parentElement!;
+  Object.defineProperty(list, 'scrollHeight', {value: 1900});
+
+  await user.click(link);
+  await user.paste('https://youtu.be/dQ1mopl0001');
+  await user.click(screen.getByRole('button', {name: '영상 추가'}));
+  await waitFor(() => expect(videos().at(-1)).toBe('등대 메이킹 필름 미리보기'));
+  expect(videos()).toHaveLength(19);
+  await waitFor(() => expect(list.scrollTop).toBe(1900));
+});
+
 test('제목을 고치고, 삭제하면 목록에서도 사라진다', async () => {
   signInAs('jisu@example.com');
   const user = open('1화 하이라이트');
@@ -91,6 +131,9 @@ test('영상을 누르면 작은 플레이어가 뜨고, 재생할 수 없으면
       seekTo() {}
       getCurrentTime() {
         return 0;
+      }
+      getPlayerState() {
+        return 1;
       }
       destroy = destroy;
     },

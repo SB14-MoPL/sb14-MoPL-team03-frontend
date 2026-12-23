@@ -1,19 +1,23 @@
 import {useInfiniteQuery, useQuery} from '@tanstack/react-query';
 import {client} from './client';
-import {cursorPaging} from './cursor';
+import {cursorPaging, useForgetPreviousFilters} from './cursor';
 import type {ContentDetailDto, CursorResponseContentDto, FindContentsQuery} from './types';
 
 type ContentsFilter = Pick<FindContentsQuery, 'typeEqual' | 'keywordLike' | 'sortBy' | 'sortDirection'>;
 
+const LIST_KEY = ['contents', 'list'];
+
 export function useContents(filter: ContentsFilter) {
-  return useInfiniteQuery({
-    queryKey: ['contents', 'list', filter],
+  const query = useInfiniteQuery({
+    queryKey: [...LIST_KEY, filter],
     queryFn: async ({pageParam, signal}) => {
       const params: FindContentsQuery = {...filter, ...pageParam, limit: 18};
       return (await client.get<CursorResponseContentDto>('/api/contents', {params, signal})).data;
     },
     ...cursorPaging,
   });
+  useForgetPreviousFilters(LIST_KEY, filter);
+  return query;
 }
 
 export function useContent(contentId: string) {

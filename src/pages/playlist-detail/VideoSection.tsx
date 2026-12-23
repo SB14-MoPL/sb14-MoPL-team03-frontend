@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {getErrorMessage} from '@/apis/client';
 import {useAddPlaylistItem, usePlaylistItems, useRemovePlaylistItem} from '@/apis/playlists';
@@ -26,7 +26,25 @@ export default function VideoSection({playlist, updatedAt, canEdit}: VideoSectio
   const [playing, setPlaying] = useState<PlaylistItemDto>();
   const [removing, setRemoving] = useState<PlaylistItemDto>();
   const [isLastNoticeOpen, setIsLastNoticeOpen] = useState(false);
+  const [addedId, setAddedId] = useState<string>();
+  const listRef = useRef<HTMLDivElement>(null);
   const items = query.data.pages.flatMap(page => page.data);
+  // 상세와 영상 목록은 따로 다시 불러오므로, 보이는 목록과 맞는 영상 목록의 개수를 쓴다.
+  const videoCount = query.data.pages.at(-1)!.totalCount;
+  const isAddedLoaded = items.some(item => item.id === addedId);
+
+  // 추가한 영상은 맨 뒤에 있으므로 목록 끝으로 옮긴다.
+  useEffect(() => {
+    if (isAddedLoaded && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [addedId, isAddedLoaded]);
+
+  /** 추가한 영상이 나올 때까지 이어서 불러온다. */
+  const showAdded = async ({id}: PlaylistItemDto) => {
+    setAddedId(id);
+    let result;
+    do result = await query.fetchNextPage({cancelRefetch: false});
+    while (result.hasNextPage && !result.isError);
+  };
 
   const handleRemove = (item: PlaylistItemDto) =>
     removeItem.mutate(item.id, {
@@ -41,7 +59,7 @@ export default function VideoSection({playlist, updatedAt, canEdit}: VideoSectio
   return (
     <section>
       <h2 className='text-title1-b'>
-        영상 목록 <span className='text-gray-500'>{playlist.videoCount}</span>
+        영상 목록 <span className='text-gray-500'>{videoCount}</span>
       </h2>
       {canEdit && (
         <AddVideoForm
@@ -50,15 +68,16 @@ export default function VideoSection({playlist, updatedAt, canEdit}: VideoSectio
           onReset={addItem.reset}
           onAdd={(url, onAdded) =>
             addItem.mutate(url, {
-              onSuccess: () => {
+              onSuccess: item => {
                 toast('영상을 추가했습니다.');
                 onAdded();
+                void showAdded(item);
               },
             })
           }
         />
       )}
-      <InfiniteScroll query={query} className='-mx-3 mt-2.5 max-h-[440px] px-3'>
+      <InfiniteScroll query={query} boxRef={listRef} className='-mx-3 mt-2.5 max-h-[440px] px-3'>
         <ul>
           {items.map(item => (
             <li key={item.id} className='flex items-center gap-3.5 border-t border-white/10 py-3.5 first:border-t-0'>
@@ -88,7 +107,7 @@ export default function VideoSection({playlist, updatedAt, canEdit}: VideoSectio
                 <Button
                   variant='secondary'
                   aria-label={`${item.video.title} 빼기`}
-                  onClick={() => (playlist.videoCount === 1 ? setIsLastNoticeOpen(true) : setRemoving(item))}
+                  onClick={() => (videoCount === 1 ? setIsLastNoticeOpen(true) : setRemoving(item))}
                 >
                   빼기
                 </Button>
