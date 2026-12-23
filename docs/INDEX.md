@@ -7,6 +7,7 @@
 | [AGENTS](../AGENTS.md) | 코드를 쓰기 전. 폴더 구조와 규칙 |
 | [화면 지도](./screens/README.md) | 화면을 만들거나 고칠 때. 라우트, 쓰는 API, 구현 여부 |
 | [와이어프레임](./wireframe/mopl-wireframe.html) | 화면 모양과 동작을 확인할 때. 받아서 브라우저로 엽니다. |
+| [실시간 연결](./realtime.md) | WebSocket이나 SSE를 쓰는 화면을 만들 때 |
 | [API 명세](../openapi/README.md) | API 형식을 확인하거나 명세를 바꿀 때 |
 
 ## 백엔드 문서

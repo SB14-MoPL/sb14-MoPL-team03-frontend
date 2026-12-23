@@ -14,7 +14,8 @@
 | `src/components` | 여러 화면이 쓰는 서비스 전용 부품 |
 | `src/apis` | API 요청과 TanStack Query 훅. 영역마다 파일 하나입니다. |
 | `src/apis/generated` | 명세에서 만든 타입. 직접 고치지 않습니다. |
-| `src/stores` | Zustand. 지금은 로그인 상태만 있습니다. |
+| `src/realtime` | WebSocket(STOMP)과 SSE 연결. 쓰는 법은 [docs/realtime.md](./docs/realtime.md)에 있습니다. |
+| `src/stores` | Zustand. 로그인 상태와 실시간 연결 상태가 있습니다. |
 | `src/mocks` | MSW Mock 서버와 데이터 |
 | `openapi` | API 명세 초안과 변환 스크립트 |
 
