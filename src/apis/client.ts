@@ -8,8 +8,11 @@ export const client = axios.create();
 // 이 요청의 401은 토큰 만료가 아니므로 재발급하지 않는다.
 const NO_REFRESH_URLS = ['/api/auth/sign-in', '/api/auth/refresh'];
 
+const getSessionId = () => useAuthStore.getState().sessionId;
+
 client.interceptors.request.use(async config => {
-  const {accessToken} = useAuthStore.getState();
+  const {accessToken, sessionId} = useAuthStore.getState();
+  config.sessionId = sessionId;
   if (accessToken) config.headers.set('Authorization', `Bearer ${accessToken}`);
 
   if (config.method !== 'get' && !document.cookie.includes('XSRF-TOKEN=')) {
@@ -18,17 +21,24 @@ client.interceptors.request.use(async config => {
   return config;
 });
 
-let refreshing: Promise<void> | null = null;
+let refreshing: {sessionId: number; done: Promise<void>} | null = null;
 
-/** 토큰을 재발급한다. 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보낸다. */
+/** 토큰을 재발급한다. 같은 세션의 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보낸다. */
 export function refreshSession() {
-  refreshing ??= client
+  const sessionId = getSessionId();
+  if (refreshing?.sessionId === sessionId) return refreshing.done;
+
+  const done = client
     .post<JwtDto>('/api/auth/refresh')
-    .then(({data}) => useAuthStore.getState().setSession(data))
+    .then(({data}) => {
+      // 그사이 로그아웃하거나 다시 로그인했으면 버린다.
+      if (getSessionId() === sessionId) useAuthStore.getState().renewSession(data);
+    })
     .finally(() => {
-      refreshing = null;
+      if (refreshing?.done === done) refreshing = null;
     });
-  return refreshing;
+  refreshing = {sessionId, done};
+  return done;
 }
 
 client.interceptors.response.use(undefined, async (error: unknown) => {
@@ -36,6 +46,10 @@ client.interceptors.response.use(undefined, async (error: unknown) => {
 
   const {config} = error;
   if (NO_REFRESH_URLS.includes(config.url ?? '') || config.isRetry) throw error;
+
+  // 로그인하지 않았거나, 요청을 보낸 뒤 세션이 바뀌었으면 다시 보내지 않는다.
+  const isSameSession = () => config.sessionId === getSessionId();
+  if (useAuthStore.getState().status !== 'signedIn' || !isSameSession()) throw error;
 
   // 다른 요청이 그사이 재발급을 끝냈으면 새 토큰으로 다시 보내기만 한다.
   const sentToken = config.headers.get('Authorization');
@@ -45,9 +59,10 @@ client.interceptors.response.use(undefined, async (error: unknown) => {
     } catch (refreshError) {
       // 서버가 재발급을 거절했을 때만 로그아웃한다. 네트워크 오류나 5xx면 로그인 상태를 유지한다.
       const status = isAxiosError(refreshError) ? refreshError.response?.status : undefined;
-      if (status && status < 500) useAuthStore.getState().clearSession();
+      if (status && status < 500 && isSameSession()) useAuthStore.getState().clearSession();
       throw error;
     }
+    if (!isSameSession()) throw error;
   }
   return client({...config, isRetry: true});
 });
@@ -56,6 +71,8 @@ declare module 'axios' {
   interface AxiosRequestConfig {
     /** 401을 받아 다시 보낸 요청인지. 무한 반복을 막는다. */
     isRetry?: boolean;
+    /** 요청을 보낼 때의 세션. 늦게 온 401을 다른 회원의 토큰으로 다시 보내지 않게 한다. */
+    sessionId?: number;
   }
 }
 

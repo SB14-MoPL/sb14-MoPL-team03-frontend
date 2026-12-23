@@ -1,4 +1,4 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useMutation} from '@tanstack/react-query';
 import {toast} from 'sonner';
 import {useAuthStore} from '@/stores/authStore';
 import {client} from './client';
@@ -11,13 +11,11 @@ export function useSignUp() {
 }
 
 export function useSignIn() {
-  const queryClient = useQueryClient();
   return useMutation({
     // URLSearchParams를 넘기면 axios가 form-urlencoded로 보낸다.
     mutationFn: async ({username, password}: SignInRequest) =>
       (await client.post<JwtDto>('/api/auth/sign-in', new URLSearchParams({username, password}))).data,
     onSuccess: jwt => {
-      queryClient.removeQueries(); // 앞서 로그인한 회원의 데이터를 지운다
       toast.success('로그인에 성공했습니다'); // 로그인 화면은 곧 사라지므로 여기서 알린다
       useAuthStore.getState().setSession(jwt);
     },
@@ -27,6 +25,10 @@ export function useSignIn() {
 export function useSignOut() {
   return useMutation({
     mutationFn: () => client.post('/api/auth/sign-out'),
-    onSuccess: () => useAuthStore.getState().clearSession(),
+    onMutate: () => useAuthStore.getState().sessionId,
+    onSuccess: (_data, _variables, sessionId) => {
+      // 응답을 기다리는 사이 새로 로그인했으면 그 세션은 두고 끝낸다.
+      if (useAuthStore.getState().sessionId === sessionId) useAuthStore.getState().clearSession();
+    },
   });
 }

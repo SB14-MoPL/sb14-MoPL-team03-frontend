@@ -8,16 +8,29 @@ interface AuthState {
   /** 액세스 토큰은 메모리에만 둔다. 새로고침하면 REFRESH_TOKEN 쿠키로 다시 받는다. */
   accessToken: string | null;
   temporaryPasswordUsed: boolean;
+  /** 로그인, 로그아웃, 만료, 회원 변경 때마다 바뀐다. 늦게 온 응답이 지금 세션의 것인지 이 값으로 가린다. */
+  sessionId: number;
+  /** 새로 로그인한다. */
   setSession: (jwt: JwtDto) => void;
+  /** 토큰을 재발급받았다. 같은 회원이면 세션이 이어진다. */
+  renewSession: (jwt: JwtDto) => void;
   clearSession: () => void;
 }
 
 const GUEST = {status: 'guest', user: null, accessToken: null, temporaryPasswordUsed: false} as const;
 
+const signedIn = ({userDto, accessToken, temporaryPasswordUsed}: JwtDto) =>
+  ({status: 'signedIn', user: userDto, accessToken, temporaryPasswordUsed}) as const;
+
 export const useAuthStore = create<AuthState>(set => ({
   ...GUEST,
   status: 'checking',
-  setSession: ({userDto, accessToken, temporaryPasswordUsed}) =>
-    set({status: 'signedIn', user: userDto, accessToken, temporaryPasswordUsed}),
-  clearSession: () => set(GUEST),
+  sessionId: 0,
+  setSession: jwt => set(({sessionId}) => ({...signedIn(jwt), sessionId: sessionId + 1})),
+  renewSession: jwt =>
+    set(({sessionId, user}) => ({
+      ...signedIn(jwt),
+      sessionId: user?.id === jwt.userDto.id ? sessionId : sessionId + 1,
+    })),
+  clearSession: () => set(({sessionId}) => ({...GUEST, sessionId: sessionId + 1})),
 }));

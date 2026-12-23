@@ -1,3 +1,4 @@
+import {Fragment} from 'react';
 import {Navigate, Outlet} from 'react-router';
 import {Loading} from '@/components/ui/StateMessage';
 import {useAuthStore} from '@/stores/authStore';
@@ -5,8 +6,15 @@ import {useAuthStore} from '@/stores/authStore';
 /** 로그인해야 볼 수 있는 화면 */
 export function RequireAuth() {
   const status = useAuthStore(state => state.status);
+  const sessionId = useAuthStore(state => state.sessionId);
   if (status === 'checking') return <Loading />;
-  return status === 'signedIn' ? <Outlet /> : <Navigate to='/sign-in' replace />;
+  if (status === 'guest') return <Navigate to='/sign-in' replace />;
+  // 다른 탭에서 계정이 바뀌면 화면을 새로 만들어 앞 회원의 데이터와 입력을 남기지 않는다.
+  return (
+    <Fragment key={sessionId}>
+      <Outlet />
+    </Fragment>
+  );
 }
 
 /** 관리자만 볼 수 있는 화면. RequireAuth 안에서 쓴다. */

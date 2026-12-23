@@ -15,7 +15,10 @@ if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
 }
 
 // 새로고침해도 로그인이 이어지도록 토큰부터 다시 받아 본다.
-refreshSession().catch(() => useAuthStore.getState().clearSession());
+refreshSession().catch(() => {
+  const {status, clearSession} = useAuthStore.getState();
+  if (status === 'checking') clearSession();
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
