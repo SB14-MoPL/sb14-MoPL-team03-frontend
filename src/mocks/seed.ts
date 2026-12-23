@@ -23,6 +23,12 @@ export interface MockReview {
   updatedAt: string;
 }
 
+export interface MockFollow {
+  id: string;
+  followerId: string;
+  followeeId: string;
+}
+
 /** 실행할 때마다 같은 ID가 나오도록 번호로 UUID를 만든다. */
 const seedId = (kind: number, index: number) => `0000000${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`;
 const hoursAgo = (hours: number) => new Date(Date.UTC(2026, 11, 23) - hours * 3_600_000).toISOString();
@@ -96,6 +102,14 @@ const REVIEWS: [number, number, number, string][] = [
   [3, 4, 3, '풍경이 좋습니다.'],
 ];
 
+// [팔로우한 회원 번호, 팔로우를 받은 회원 번호]
+const FOLLOWS: [number, number][] = [
+  [1, 0],
+  [2, 0],
+  [0, 1],
+  [3, 1],
+];
+
 /** 외부 이미지 없이 쓰는 포스터. 와이어프레임처럼 색과 제목만 그린다. */
 function posterUrl(title: string, hue: number) {
   const words = title.split(' ');
@@ -134,5 +148,10 @@ export function createSeed() {
     createdAt: hoursAgo(i + 1),
     updatedAt: hoursAgo(i + 1),
   }));
-  return {users, contents, reviews, session: null as {userId: string; accessToken: string} | null};
+  const follows: MockFollow[] = FOLLOWS.map(([follower, followee], i) => ({
+    id: seedId(4, i + 1),
+    followerId: users[follower]!.id,
+    followeeId: users[followee]!.id,
+  }));
+  return {users, contents, reviews, follows, session: null as {userId: string; accessToken: string} | null};
 }

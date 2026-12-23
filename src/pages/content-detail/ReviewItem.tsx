@@ -1,5 +1,6 @@
 import type {ReviewDto} from '@/apis/types';
 import Avatar from '@/components/Avatar';
+import ProfilePopup from '@/components/ProfilePopup';
 import Button from '@/components/ui/Button';
 import {useAuthStore} from '@/stores/authStore';
 import {StarRating} from './StarRating';
@@ -18,10 +19,10 @@ export default function ReviewItem({review, isMine, onEdit, onDelete}: ReviewIte
   return (
     <li className='flex flex-col gap-2.5 border-b border-gray-800 py-[18px]'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <span className='flex items-center gap-1.5 text-body2-sb text-gray-300'>
+        <ProfilePopup user={review.author} className='flex items-center gap-1.5 text-body2-sb text-gray-300'>
           <Avatar imageUrl={review.author.profileImageUrl} className='size-5' />
           {review.author.name}
-        </span>
+        </ProfilePopup>
         <span className='flex items-center gap-2'>
           <StarRating rating={review.rating} />
           {(isMine || isAdmin) && (
