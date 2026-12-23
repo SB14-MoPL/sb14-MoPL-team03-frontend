@@ -19,6 +19,12 @@ test('리뷰를 쓰고 고치고 지우면 내 리뷰와 평점이 바뀐다', a
   expect(screen.getByRole('alert')).toHaveTextContent('별점을 선택해주세요');
 
   await user.click(screen.getByRole('button', {name: '4점'}));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  await user.clear(screen.getByLabelText('리뷰 내용'));
+  await user.click(screen.getByRole('button', {name: '등록'}));
+  expect(screen.getByRole('alert')).toHaveTextContent('리뷰 내용을 작성해주세요');
+  await user.type(screen.getByLabelText('리뷰 내용'), '창밖 풍경이 좋습니다.');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', {name: '등록'}));
 
   expect(await screen.findByRole('heading', {name: '내 리뷰'})).toBeInTheDocument();

@@ -75,7 +75,10 @@ export default function ProfileEditDialog({profile, onClose}: {profile: UserProf
           showCount
           placeholder='이름 입력'
           value={name}
-          onChange={event => setName(event.target.value)}
+          onChange={event => {
+            setName(event.target.value);
+            setInputError('');
+          }}
           error={inputError || getErrorDetails(error).name}
         />
         {error && (

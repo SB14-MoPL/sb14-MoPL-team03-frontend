@@ -56,6 +56,7 @@ export default function ResetPasswordPage() {
 
   const handleRequest = (event: FormEvent) => {
     event.preventDefault();
+    resetPassword.reset(); // 입력 오류를 지웠을 때 이전 서버 오류가 다시 보이지 않게 지운다
     const target = email.trim();
     if (!/^\S+@\S+\.\S+$/.test(target)) return setInputError('올바른 이메일 형식이 아닙니다');
     requestPassword(target, () => setSentEmail(target));
@@ -66,9 +67,11 @@ export default function ResetPasswordPage() {
 
   const handleSignIn = (event: FormEvent) => {
     event.preventDefault();
+    // 입력 오류를 지웠을 때 이전 서버 오류가 다시 보이지 않게 지운다
+    resetPassword.reset();
+    signIn.reset();
     if (!password) return setInputError('임시 비밀번호를 입력해주세요');
     setInputError('');
-    resetPassword.reset();
     // 성공하면 GuestOnly가 새 비밀번호 화면으로 보낸다.
     signIn.mutate({username: sentEmail, password});
   };
@@ -96,7 +99,13 @@ export default function ResetPasswordPage() {
     <>
       <h1 className='text-center text-header1-sb text-gray-100'>비밀번호 초기화</h1>
       {sentEmail ? (
-        <form key='sign-in' onSubmit={handleSignIn} noValidate className='flex flex-col gap-5'>
+        <form
+          key='sign-in'
+          onSubmit={handleSignIn}
+          onChange={() => setInputError('')}
+          noValidate
+          className='flex flex-col gap-5'
+        >
           <p role='status' className='text-center text-body2-m-140 text-gray-300'>
             가입된 이메일이면 임시 비밀번호를 보냈습니다.
             <br />
@@ -132,7 +141,13 @@ export default function ResetPasswordPage() {
           {backLink}
         </form>
       ) : (
-        <form key='request' onSubmit={handleRequest} noValidate className='flex flex-col gap-5'>
+        <form
+          key='request'
+          onSubmit={handleRequest}
+          onChange={() => setInputError('')}
+          noValidate
+          className='flex flex-col gap-5'
+        >
           <TextField
             label='이메일'
             type='email'

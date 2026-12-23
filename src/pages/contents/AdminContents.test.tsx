@@ -30,6 +30,7 @@ test('작품을 등록하면 목록 맨 앞에 보인다', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('제목과 설명을 모두 입력해주세요.');
 
   await user.type(screen.getByLabelText(/^설명/), '바다를 기록한 사람들의 이야기');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   await user.selectOptions(screen.getByLabelText('콘텐츠 유형 *'), 'TV 시리즈');
   await user.type(screen.getByLabelText('태그'), '바다, 다큐멘터리, ,바다');
   await user.upload(screen.getByLabelText(/썸네일 이미지/), new File(['poster'], 'poster.png', {type: 'image/png'}));

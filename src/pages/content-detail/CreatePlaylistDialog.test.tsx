@@ -20,6 +20,7 @@ test('첫 영상의 링크를 확인해야 만들 수 있고, 쓸 수 없는 영
   await user.click(submit);
   expect(screen.getByText('제목과 설명을 모두 입력해주세요.')).toBeInTheDocument();
   await fill(user, '제목', '새로 만든 목록');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   await fill(user, '설명', '등대 영상 모음');
 
   await fill(user, '첫 영상', 'https://youtu.be/dQ1moplLOCK');

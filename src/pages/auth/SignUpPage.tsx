@@ -41,11 +41,15 @@ export default function SignUpPage() {
     );
   };
 
-  const errors: Partial<SignUpForm> = {...getErrorDetails(error), ...inputErrors};
+  const errors: Partial<SignUpForm> = {...inputErrors, ...getErrorDetails(error)};
   const field = (key: keyof SignUpForm) => ({
     value: form[key],
     error: errors[key],
-    onChange: (event: ChangeEvent<HTMLInputElement>) => setForm({...form, [key]: event.target.value}),
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setForm({...form, [key]: event.target.value});
+      // 비밀번호를 고치면 확인 칸의 불일치 문구도 지운다.
+      setInputErrors({...inputErrors, [key]: undefined, ...(key === 'password' && {passwordConfirm: undefined})});
+    },
   });
 
   return (

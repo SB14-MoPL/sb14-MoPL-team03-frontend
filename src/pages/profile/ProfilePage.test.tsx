@@ -126,6 +126,7 @@ test('내 프로필에서 이름과 사진을 바꾼다', async () => {
 
   await user.clear(nameInput);
   await user.type(nameInput, '지수리');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   await user.upload(screen.getByLabelText('프로필 사진'), new File(['photo'], 'me.png', {type: 'image/png'}));
   await user.click(screen.getByRole('button', {name: '저장'}));
 

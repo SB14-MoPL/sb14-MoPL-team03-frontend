@@ -23,6 +23,9 @@ export default function ReviewForm({contentId, review, onDone}: ReviewFormProps)
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    // 입력 오류를 지웠을 때 이전 서버 오류가 다시 보이지 않게 지운다
+    createReview.reset();
+    updateReview.reset();
     if (rating === 0) return setInputError('별점을 선택해주세요');
     if (!text.trim()) return setInputError('리뷰 내용을 작성해주세요');
     setInputError('');
@@ -35,8 +38,14 @@ export default function ReviewForm({contentId, review, onDone}: ReviewFormProps)
   const message = inputError || (error && getErrorMessage(error));
 
   return (
-    <form onSubmit={handleSubmit} className='flex flex-col gap-5'>
-      <StarRatingInput value={rating} onChange={setRating} />
+    <form onSubmit={handleSubmit} onChange={() => setInputError('')} className='flex flex-col gap-5'>
+      <StarRatingInput
+        value={rating}
+        onChange={score => {
+          setRating(score);
+          setInputError('');
+        }}
+      />
       <textarea
         aria-label='리뷰 내용'
         placeholder='리뷰를 작성해주세요'

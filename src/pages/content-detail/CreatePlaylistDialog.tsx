@@ -36,6 +36,7 @@ export default function CreatePlaylistDialog({content, onClose}: {content: Conte
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    createPlaylist.reset(); // 입력 오류를 지웠을 때 이전 서버 오류가 다시 보이지 않게 지운다
     if (!title.trim() || !description.trim()) return setFormError('제목과 설명을 모두 입력해주세요.');
     setFormError('');
     if (!video) return setLinkError('첫 영상의 링크를 확인해 주세요.');
@@ -52,7 +53,7 @@ export default function CreatePlaylistDialog({content, onClose}: {content: Conte
 
   return (
     <Dialog title='새 플레이리스트' onClose={onClose}>
-      <form onSubmit={handleSubmit} className='flex flex-col gap-5'>
+      <form onSubmit={handleSubmit} onChange={() => setFormError('')} className='flex flex-col gap-5'>
         <p className='text-body3-m-150 text-gray-400'>연결 작품: {content.title}</p>
         <TextField
           label='제목'

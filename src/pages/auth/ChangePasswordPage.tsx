@@ -46,7 +46,7 @@ export default function ChangePasswordPage() {
     );
   };
 
-  const errors: InputErrors = {...getErrorDetails(error), ...inputErrors};
+  const errors: InputErrors = {...inputErrors, ...getErrorDetails(error)};
 
   return (
     <>
@@ -66,7 +66,10 @@ export default function ChangePasswordPage() {
           placeholder='8자 이상 입력해주세요'
           value={password}
           error={errors.password}
-          onChange={event => setPassword(event.target.value)}
+          onChange={event => {
+            setPassword(event.target.value);
+            setInputErrors({}); // 확인 칸의 불일치 문구도 함께 지운다
+          }}
         />
         <TextField
           label='새 비밀번호 확인'
@@ -76,7 +79,10 @@ export default function ChangePasswordPage() {
           placeholder='한 번 더 입력해주세요'
           value={passwordConfirm}
           error={errors.passwordConfirm}
-          onChange={event => setPasswordConfirm(event.target.value)}
+          onChange={event => {
+            setPasswordConfirm(event.target.value);
+            setInputErrors({...inputErrors, passwordConfirm: undefined});
+          }}
         />
         {error && (
           <p role='alert' className='px-1 text-body3-m-150 text-pink-400'>

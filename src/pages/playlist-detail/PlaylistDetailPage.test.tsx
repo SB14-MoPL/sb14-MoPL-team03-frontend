@@ -108,6 +108,7 @@ test('제목을 고치고, 삭제하면 목록에서도 사라진다', async () 
   await user.click(screen.getByRole('button', {name: '저장'}));
   expect(screen.getByRole('alert')).toHaveTextContent('바뀐 내용이 없습니다.');
   await user.type(screen.getByLabelText('제목'), ' 모음');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', {name: '저장'}));
   expect(await screen.findByRole('heading', {name: '1화 하이라이트 모음'})).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

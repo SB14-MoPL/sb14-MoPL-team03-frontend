@@ -36,6 +36,7 @@ test('임시 비밀번호로 로그인하고 새 비밀번호를 정한다', asy
 
   await user.clear(screen.getByLabelText('새 비밀번호 확인'));
   await user.type(screen.getByLabelText('새 비밀번호 확인'), 'newpass12');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', {name: '비밀번호 변경'}));
   expect(await screen.findByRole('heading', {name: '콘텐츠 같이 보기'})).toBeInTheDocument();
   expect(savedPassword()).toBe('newpass12');
@@ -111,4 +112,18 @@ test('임시 비밀번호로 로그인하지 않았으면 임시 비밀번호 �
   renderApp('/change-password');
   expect(screen.getByRole('heading', {name: '새 비밀번호를 정해 주세요'})).toBeInTheDocument();
   expect(screen.queryByText(/임시 비밀번호로 로그인했습니다/)).not.toBeInTheDocument();
+});
+
+test('두 단계 모두 칸을 고치면 입력 오류가 사라진다', async () => {
+  const user = await requestPassword('jisu');
+  expect(screen.getByRole('alert')).toHaveTextContent('올바른 이메일 형식이 아닙니다');
+  await user.type(screen.getByLabelText('이메일'), '@example.com');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', {name: '비밀번호 초기화'}));
+  const password = await screen.findByLabelText('임시 비밀번호');
+  await user.click(screen.getByRole('button', {name: '임시 비밀번호로 로그인'}));
+  expect(screen.getByRole('alert')).toHaveTextContent('임시 비밀번호를 입력해주세요');
+  await user.type(password, 't');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

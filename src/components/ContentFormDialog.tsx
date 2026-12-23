@@ -62,6 +62,9 @@ export default function ContentFormDialog({content, onClose}: ContentFormDialogP
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    // 입력 오류를 지웠을 때 이전 서버 오류가 다시 보이지 않게 지운다
+    createContent.reset();
+    updateContent.reset();
     if (!title.trim() || !description.trim()) return setInputError('제목과 설명을 모두 입력해주세요.');
     setInputError('');
     const request = {title: title.trim(), description: description.trim(), tags: parseTags(tags)};
@@ -81,7 +84,7 @@ export default function ContentFormDialog({content, onClose}: ContentFormDialogP
 
   return (
     <Dialog title={content ? '콘텐츠 수정' : '콘텐츠 등록'} onClose={() => !isPending && onClose()}>
-      <form onSubmit={handleSubmit} className='flex flex-col gap-4'>
+      <form onSubmit={handleSubmit} onChange={() => setInputError('')} className='flex flex-col gap-4'>
         <Field label='제목 *' count={`${title.length}/${TITLE_MAX_LENGTH}`}>
           <input
             value={title}
