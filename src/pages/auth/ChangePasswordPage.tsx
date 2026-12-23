@@ -17,7 +17,7 @@ export default function ChangePasswordPage() {
   const userId = useAuthStore(state => state.user!.id);
   const temporaryPasswordUsed = useAuthStore(state => state.temporaryPasswordUsed);
   const closeTemporaryPassword = useAuthStore(state => state.closeTemporaryPassword);
-  const {mutate: changePassword, isPending, error} = useChangePassword();
+  const {mutate: changePassword, isPending, error, reset} = useChangePassword();
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [inputErrors, setInputErrors] = useState<InputErrors>({});
@@ -29,6 +29,7 @@ export default function ChangePasswordPage() {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    reset(); // 이전 서버 오류가 입력 오류와 함께 남지 않게 지운다
     const nextErrors: InputErrors = {};
     if (password.length < 8) nextErrors.password = '비밀번호는 최소 8자 이상이어야 합니다';
     if (password !== passwordConfirm) nextErrors.passwordConfirm = '비밀번호가 일치하지 않습니다';
