@@ -4,9 +4,8 @@ import type {
   ConversationDto,
   CursorResponseConversationDto,
   CursorResponseDirectMessageDto,
-  UserProfileDto,
 } from '@/apis/types';
-import {toConversationDto, toMessageDto, toUserDto} from '../convert';
+import {toConversationDto, toMessageDto} from '../convert';
 import {db, saveDb} from '../db';
 import {isValidContent, sendDirectMessage} from '../directMessages';
 import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
@@ -90,21 +89,5 @@ export const conversationHandlers = [
       saveDb();
     }
     return new HttpResponse(null, {status: 204});
-  }),
-
-  // 첫 메시지를 쓸 때 상대 이름을 보여주는 데 쓴다. 프로필 Mock이 생기면 이 핸들러는 지운다.
-  http.get('/api/users/:userId', ({request, params}) => {
-    if (!findRequester(request)) return unauthorized();
-    const user = db.users.find(({id}) => id === params.userId);
-    if (!user) return notFound();
-    const {email, ...profile} = toUserDto(user);
-    return HttpResponse.json<UserProfileDto>({
-      ...profile,
-      followerCount: 0,
-      followingCount: 0,
-      playlistCount: 0,
-      myFollowId: null,
-      watching: null,
-    });
   }),
 ];

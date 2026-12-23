@@ -1,59 +1,16 @@
 import {http, HttpResponse} from 'msw';
-import type {CursorResponsePlaylistCard, PlaylistCard, UserProfileDto, UserUpdateRequest} from '@/apis/types';
-import {toContentDto, toUserDto} from '../convert';
+import type {CursorResponsePlaylistCard, UserProfileDto, UserUpdateRequest} from '@/apis/types';
+import {toContentDto, toPlaylistCardDto, toUserDto} from '../convert';
 import {db, saveDb} from '../db';
 import {fail, findRequester, forbidden, notFound, paginate, unauthorized} from '../respond';
 import {findWatching, toUserSummary} from '../rooms';
 import type {MockUser} from '../seed';
 
-// 플레이리스트의 Mock이 생기면 아래 목록은 그 데이터로 바꾼다.
-
-// [작품 번호, 작성자 번호, 제목, 영상 수, 좋아요 수, 구독한 회원 번호]
-const PLAYLISTS: [number, number, string, number, number, number[]][] = [
-  [0, 1, '등대 예고편 모음', 7, 3, [0, 3]],
-  [0, 2, 'OST와 해석', 2, 1, []],
-  [1, 0, '1화 하이라이트', 1, 2, [1]],
-  [3, 1, '여름 분위기 영상', 3, 0, []],
-  [0, 1, '배우 다른 작품', 4, 1, []],
-  [1, 1, '시장 골목 촬영기', 2, 0, []],
-  [2, 1, '지난 시즌 골 모음', 5, 2, []],
-  [4, 1, '야식 만들기', 3, 1, []],
-  [5, 1, '마라톤 준비 운동', 2, 0, []],
-];
-
-const mockId = (kind: string, index: number) => `0000000${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`;
-const THUMBNAIL_URL = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#34343d"/><path d="M68 30l28 15-28 15z" fill="#ccccd6"/></svg>')}`;
-
-function findPlaylists(userId: string, relation: string | null, requester: MockUser): PlaylistCard[] {
-  return PLAYLISTS.flatMap(([content, owner, title, videoCount, likeCount, subscribers], i) => {
-    const subscriberIds = subscribers.map(index => db.users[index]!.id);
-    const isIncluded = relation === 'SUBSCRIBED' ? subscriberIds.includes(userId) : db.users[owner]!.id === userId;
-    if (!isIncluded) return [];
-    const createdAt = new Date(Date.UTC(2026, 11, 22 - i)).toISOString();
-    return {
-      id: mockId('a', i + 1),
-      contentId: db.contents[content]!.id,
-      title,
-      description: '함께 보기 좋은 영상을 모았습니다.',
-      owner: toUserSummary(db.users[owner]!),
-      updatedAt: createdAt,
-      createdAt,
-      videoCount,
-      preview: {
-        youtubeVideoId: `mopl${String(i + 1).padStart(7, '0')}`,
-        title: `${title} 1편`,
-        channel: '예시 채널',
-        thumbnailUrl: THUMBNAIL_URL,
-        durationSeconds: 120,
-      },
-      likeCount,
-      dislikeCount: 0,
-      subscriberCount: subscribers.length,
-      subscribedByMe: subscriberIds.includes(requester.id),
-      myReaction: null,
-    };
-  });
-}
+/** 회원이 만들거나 구독한 플레이리스트 */
+const findPlaylists = (userId: string, relation: string | null) =>
+  db.playlists.filter(({ownerId, subscriberIds}) =>
+    relation === 'SUBSCRIBED' ? subscriberIds.includes(userId) : ownerId === userId,
+  );
 
 function toWatchingSession(user: MockUser): UserProfileDto['watching'] {
   const found = findWatching(user.id);
@@ -80,7 +37,7 @@ function toUserProfileDto(user: MockUser, requester: MockUser): UserProfileDto {
     locked,
     followerCount: db.follows.filter(follow => follow.followeeId === id).length,
     followingCount: db.follows.filter(follow => follow.followerId === id).length,
-    playlistCount: findPlaylists(id, 'OWNED', requester).length,
+    playlistCount: findPlaylists(id, 'OWNED').length,
     myFollowId: db.follows.find(follow => follow.followerId === requester.id && follow.followeeId === id)?.id ?? null,
     watching: toWatchingSession(user),
   };
@@ -127,7 +84,9 @@ export const profileHandlers = [
     if (!requester) return unauthorized();
     if (!db.users.some(({id}) => id === params.userId)) return notFound();
     const url = new URL(request.url);
-    const playlists = findPlaylists(String(params.userId), url.searchParams.get('relation'), requester);
+    const playlists = findPlaylists(String(params.userId), url.searchParams.get('relation')).map(playlist =>
+      toPlaylistCardDto(playlist, requester.id),
+    );
     return HttpResponse.json<CursorResponsePlaylistCard>(paginate(playlists, url, playlist => playlist.updatedAt));
   }),
 ];
