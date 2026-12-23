@@ -82,7 +82,7 @@ test('플레이리스트가 없으면 빈 상태를, 불러오지 못하면 오�
       request.url.includes('SUBSCRIBED') ? new HttpResponse(null, {status: 400}) : undefined,
     ),
   );
-  const user = renderApp(profilePath('도윤'));
+  const user = renderApp(profilePath('운영자'));
   expect(await screen.findByText('플레이리스트가 없습니다.')).toBeInTheDocument();
   await user.click(screen.getByRole('button', {name: '구독 중인 플레이리스트'}));
   expect(await screen.findByRole('button', {name: '다시 시도'})).toBeInTheDocument();
@@ -180,4 +180,23 @@ test('저장에 실패한 뒤 이름을 잘못 입력하면 이전 서버 오류
   await user.click(screen.getByRole('button', {name: '저장'}));
   expect(await screen.findByText('이름은 최소 2자 이상이어야 합니다')).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByText('저장하지 못했습니다.')).not.toBeInTheDocument());
+});
+
+test.each([
+  ['플레이리스트 카드', () => '/playlists', '민지'],
+  ['플레이리스트 상세', () => `/playlists/${db.playlists[0]!.id}`, '민지'],
+  ['댓글', () => `/playlists/${db.playlists[0]!.id}`, '도윤'],
+  ['메시지 상대', () => `/conversations/${db.conversations[0]!.id}`, '민지'],
+])('%s의 이름을 누르면 화면을 옮기지 않고 프로필 팝업을 연다', async (_place, getPath, name) => {
+  const user = renderApp(getPath());
+  await user.click((await screen.findAllByRole('button', {name: `${name} 프로필`}))[0]!);
+  expect(await screen.findByRole('dialog', {name})).toBeInTheDocument();
+  expect(user.router.state.location.pathname).toBe(getPath());
+});
+
+test('사용자 관리의 이름을 누르면 프로필 팝업을 연다', async () => {
+  signInAs('admin@example.com');
+  const user = renderApp('/admin/users');
+  await user.click(await screen.findByRole('button', {name: '민지 프로필'}));
+  expect(await screen.findByRole('dialog', {name: '민지'})).toBeInTheDocument();
 });

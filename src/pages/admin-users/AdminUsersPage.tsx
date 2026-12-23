@@ -4,6 +4,7 @@ import type {UserDto} from '@/apis/types';
 import {useUsers} from '@/apis/users';
 import lockIcon from '@/assets/icons/lock.svg';
 import unlockIcon from '@/assets/icons/unlock.svg';
+import ProfilePopup from '@/components/ProfilePopup';
 import InfiniteScroll from '@/components/ui/InfiniteScroll';
 import SearchInput from '@/components/ui/SearchInput';
 import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
@@ -77,7 +78,11 @@ function UserRow({user, isMe, onLockClick, onRoleClick}: UserRowProps) {
   const lockLabel = user.locked ? '해제' : '잠금';
   return (
     <tr className='border-b border-gray-800 *:px-2 *:py-2.5'>
-      <td>{user.name}</td>
+      <td>
+        <ProfilePopup user={{userId: user.id, name: user.name, profileImageUrl: user.profileImageUrl}}>
+          {user.name}
+        </ProfilePopup>
+      </td>
       <td className='break-all'>{user.email}</td>
       <td className='whitespace-nowrap tabular-nums'>{dateFormat.format(new Date(user.createdAt))}</td>
       <td>

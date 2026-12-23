@@ -44,7 +44,9 @@ export default function NewConversation({userId}: {userId: string}) {
 
   return (
     <>
-      <ConversationHeader partner={{userId, name: recipient.data.name}} />
+      <ConversationHeader
+        partner={{userId, name: recipient.data.name, profileImageUrl: recipient.data.profileImageUrl}}
+      />
       <p className='m-auto px-5 text-body2-m text-gray-500'>새로운 대화를 시작합니다.</p>
       <MessageForm text={text} onChange={setText} onSend={handleSend} isSending={isSending} />
     </>

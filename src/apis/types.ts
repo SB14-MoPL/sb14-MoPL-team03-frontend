@@ -11,7 +11,6 @@ export type UserUpdateRequest = Schemas['UserUpdateRequest'];
 export type UserSummary = Schemas['UserSummary'];
 export type FollowDto = Schemas['FollowDto'];
 export type FollowRequest = Schemas['FollowRequest'];
-export type PlaylistCard = Schemas['PlaylistCard'];
 export type SignInRequest = Schemas['SignInRequest'];
 export type ResetPasswordRequest = Schemas['ResetPasswordRequest'];
 export type ResetResult = Schemas['ResetResult'];

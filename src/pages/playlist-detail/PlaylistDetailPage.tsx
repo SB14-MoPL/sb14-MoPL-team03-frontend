@@ -6,6 +6,7 @@ import {getErrorMessage} from '@/apis/client';
 import {useDeletePlaylist, usePlaylist} from '@/apis/playlists';
 import type {PlaylistDto} from '@/apis/types';
 import Avatar from '@/components/Avatar';
+import ProfilePopup from '@/components/ProfilePopup';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import {ErrorState, Loading} from '@/components/ui/StateMessage';
@@ -53,10 +54,10 @@ function PlaylistDetail({playlist, updatedAt}: {playlist: PlaylistDto; updatedAt
   return (
     <div className='px-5 pt-6 pb-28 has-data-video-preview:pb-[380px] md:px-10 md:pt-10 xl:px-[70px]'>
       <div className='flex flex-col gap-4'>
-        <p className='flex items-center gap-1.5 text-body2-m text-gray-300'>
+        <ProfilePopup user={playlist.owner} className='flex items-center gap-1.5 self-start text-body2-m text-gray-300'>
           <Avatar imageUrl={playlist.owner.profileImageUrl} className='size-5' />
           {playlist.owner.name}
-        </p>
+        </ProfilePopup>
         <div className='flex flex-wrap items-start justify-between gap-4'>
           <h1 className='min-w-0 text-header1-sb leading-snug wrap-anywhere'>{playlist.title}</h1>
           <div className='flex flex-wrap items-center gap-2'>

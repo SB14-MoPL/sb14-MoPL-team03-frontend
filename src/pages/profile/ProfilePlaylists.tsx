@@ -1,9 +1,9 @@
 import clsx from 'clsx';
 import {useState} from 'react';
 import {useUserPlaylists} from '@/apis/profiles';
+import PlaylistCard from '@/components/PlaylistCard';
 import InfiniteScroll from '@/components/ui/InfiniteScroll';
 import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
-import PlaylistRow from './PlaylistRow';
 
 /** 만든 플레이리스트와 구독 중인 플레이리스트를 탭으로 나눠 보여준다. */
 export default function ProfilePlaylists({userId}: {userId: string}) {
@@ -46,7 +46,9 @@ export default function ProfilePlaylists({userId}: {userId: string}) {
         <InfiniteScroll key={selected} query={query} className='max-h-[450px]'>
           <ul>
             {playlists.map(playlist => (
-              <PlaylistRow key={playlist.id} playlist={playlist} />
+              <li key={playlist.id} className='border-b border-gray-800 px-2 hover:bg-gray-800/30'>
+                <PlaylistCard playlist={playlist} isCompact showsSubscribers />
+              </li>
             ))}
           </ul>
         </InfiniteScroll>

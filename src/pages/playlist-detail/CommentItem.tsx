@@ -3,6 +3,7 @@ import {toast} from 'sonner';
 import {useUpdateComment} from '@/apis/comments';
 import type {CommentDto} from '@/apis/types';
 import Avatar from '@/components/Avatar';
+import ProfilePopup from '@/components/ProfilePopup';
 import {timeAgo} from '@/components/timeAgo';
 import Button from '@/components/ui/Button';
 import {useAuthStore} from '@/stores/authStore';
@@ -31,10 +32,10 @@ export default function CommentItem({comment, onDelete}: {comment: CommentDto; o
   return (
     <li className='flex flex-col gap-2.5 border-b border-gray-900 py-[18px]'>
       <div className='flex min-h-[34px] flex-wrap items-center gap-2'>
-        <span className='flex items-center gap-1.5 text-body2-sb text-gray-300'>
+        <ProfilePopup user={comment.author} className='flex items-center gap-1.5 text-body2-sb text-gray-300'>
           <Avatar imageUrl={comment.author.profileImageUrl} className='size-5' />
           {comment.author.name}
-        </span>
+        </ProfilePopup>
         <time dateTime={comment.createdAt} className='flex-1 text-caption1-m text-gray-400'>
           {timeAgo(comment.createdAt)}
         </time>
