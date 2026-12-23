@@ -6,8 +6,8 @@
 |---|---|---|---|
 | [로그인](#로그인) | `/sign-in` | 로그인 전 | 완료 (소셜 로그인 제외) |
 | [회원가입](#회원가입) | `/sign-up` | 로그인 전 | 완료 |
-| [비밀번호 초기화](#비밀번호-초기화) | `/reset-password` | 로그인 전 | 준비 중 |
-| [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 준비 중 |
+| [비밀번호 초기화](#비밀번호-초기화) | `/reset-password` | 로그인 전 | 완료 |
+| [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 완료 |
 | [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 (관리자 기능 제외) |
 | [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (작품 정보와 리뷰) |
 | [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 준비 중 |
@@ -36,11 +36,18 @@
 
 ## 비밀번호 초기화
 
+- 코드: `src/pages/auth/ResetPasswordPage.tsx`
 - API: `POST /api/auth/reset-password`, `POST /api/auth/sign-in`
+- 상태: 이메일 입력, 요청 중, 재요청 대기(남은 시간), 임시 비밀번호 입력, 로그인 중, 실패 문구
+- 가입하지 않은 이메일이어도 같은 안내를 보여줍니다.
+- 남은 시간은 202 응답의 `retryAfterSeconds`와 429 응답의 `Retry-After`로 셉니다.
 
 ## 새 비밀번호 정하기
 
+- 코드: `src/pages/auth/ChangePasswordPage.tsx`
 - API: `PATCH /api/users/{userId}/password`
+- 상태: 입력 중, 칸별 입력 오류, 변경 중, 실패 문구
+- 나중에 하기는 요청 없이 `/contents`로 갑니다. 임시 비밀번호가 그대로 비밀번호가 됩니다.
 
 ## 작품 목록
 
