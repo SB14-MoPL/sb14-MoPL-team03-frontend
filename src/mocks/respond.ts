@@ -25,12 +25,21 @@ export function paginate<T extends {id: string}>(items: T[], url: URL, sortValue
   const limit = Number(params.get('limit'));
   const sortDirection = params.get('sortDirection') === 'ASCENDING' ? 'ASCENDING' : 'DESCENDING';
   const sign = sortDirection === 'ASCENDING' ? 1 : -1;
-  const compare = <V extends string | number>(a: V, b: V) => (a < b ? -1 : a > b ? 1 : 0);
-  const sorted = items.toSorted((a, b) => sign * (compare(sortValue(a), sortValue(b)) || compare(a.id, b.id)));
+  const compare = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
+  const comparePosition = (item: T, value: string | number, id: string) =>
+    sign * (compare(sortValue(item), value) || compare(item.id, id));
+  const sorted = items.toSorted((a, b) => comparePosition(a, sortValue(b), b.id));
 
-  const start = sorted.findIndex(item => item.id === params.get('idAfter')) + 1;
-  const data = sorted.slice(start, start + limit);
-  const hasNext = start + limit < sorted.length;
+  // 기준 항목이 그사이 지워졌어도 이어지도록 항목을 찾지 않고 정렬 위치를 비교한다.
+  const cursor = params.get('cursor');
+  const idAfter = params.get('idAfter');
+  const isAfterCursor = (item: T) => {
+    if (cursor === null || idAfter === null) return true;
+    return comparePosition(item, typeof sortValue(item) === 'number' ? Number(cursor) : cursor, idAfter) > 0;
+  };
+  const rest = sorted.filter(isAfterCursor);
+  const data = rest.slice(0, limit);
+  const hasNext = rest.length > limit;
   const last = hasNext ? data.at(-1) : undefined;
   return {
     data,

@@ -31,13 +31,13 @@
 - 커서 목록은 `cursorPaging`과 `InfiniteScroll`을 씁니다. `InfiniteScroll`에는 높이를 정하는 클래스를 넘깁니다.
 - 로딩, 빈 상태, 오류는 `StateMessage.tsx`의 `Loading`, `Empty`, `ErrorState`로 보여줍니다.
 - 색과 글자 크기는 `src/index.css`에 정한 값을 씁니다. Tailwind 기본 색은 꺼 두었습니다.
-- 화면과 API 코드에서 Mock인지 확인하지 않습니다. 새 API의 Mock은 `src/mocks/handlers.ts`에 더합니다.
+- 화면과 API 코드에서 Mock인지 확인하지 않습니다. 새 API의 Mock은 `src/mocks/handlers`의 영역별 파일에 더합니다. 새 영역이면 파일을 만들고 `index.ts`에 넣습니다. Mock에 없는 API를 부르면 501 오류가 납니다.
 - 두 곳 이상에서 쓸 때 공통으로 뺍니다.
 
 ## 새 화면 만들기
 
 1. [docs/screens](./docs/screens/README.md)에서 라우트와 쓰는 API를 확인합니다.
-2. `src/apis`에 훅을, `src/mocks/handlers.ts`에 Mock을 더합니다.
+2. `src/apis`에 훅을, `src/mocks/handlers`에 Mock을 더합니다.
 3. `src/pages`에 화면을 만들고 `src/App.tsx`의 `ComingSoonPage`를 바꿉니다.
 4. 핵심 동작을 테스트합니다. `src/test/renderApp.tsx`로 앱을 띄우고 화면에 보이는 것으로 확인합니다.
 5. `docs/screens`의 구현 여부를 고칩니다.
