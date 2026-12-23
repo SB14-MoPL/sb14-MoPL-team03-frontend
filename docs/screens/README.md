@@ -9,7 +9,7 @@
 | [비밀번호 초기화](#비밀번호-초기화) | `/reset-password` | 로그인 전 | 준비 중 |
 | [새 비밀번호 정하기](#새-비밀번호-정하기) | `/change-password` | 회원 | 준비 중 |
 | [작품 목록](#작품-목록) | `/contents` | 회원 | 완료 (관리자 기능 제외) |
-| [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (작품 정보와 리뷰) |
+| [작품 상세](#작품-상세) | `/contents/:contentId` | 회원 | 일부 (시청룸 제외) |
 | [플레이리스트](#플레이리스트) | `/playlists` | 회원 | 완료 |
 | [플레이리스트 상세](#플레이리스트-상세) | `/playlists/:playlistId` | 회원 | 완료 |
 | [시청룸](#시청룸) | `/rooms/:roomId` | 회원 | 준비 중 |
@@ -53,11 +53,12 @@
 ## 작품 상세
 
 - 코드: `src/pages/content-detail`
-- API: `GET /api/contents/{contentId}`, `GET`·`POST /api/reviews`, `PATCH`·`DELETE /api/reviews/{reviewId}`
-- 상태: 불러오는 중, 상세, 오류. 리뷰 창은 목록, 작성·수정, 삭제 확인을 오갑니다.
+- API: `GET /api/contents/{contentId}`, `GET`·`POST /api/reviews`, `PATCH`·`DELETE /api/reviews/{reviewId}`, `GET /api/contents/{contentId}/playlists`(`view=DETAIL`)
+- 상태: 불러오는 중, 상세, 오류. 리뷰 창은 목록, 작성·수정, 삭제 확인을 오갑니다. 관련 플레이리스트는 불러오는 중, 목록, 없음, 검색 결과 없음, 오류가 따로 있습니다.
 - 내 리뷰는 `myReview`로 받아 목록 맨 위에 따로 보여줍니다. 내 리뷰가 있으면 작성 버튼이 없습니다.
+- 관련 플레이리스트는 제목과 작성자로 찾고, 관련도순(좋아요에서 싫어요를 뺀 순서)이 기본입니다. 정해진 높이 안에서 5개씩 이어서 불러옵니다.
 - 관리자는 다른 회원의 리뷰도 수정하고 삭제할 수 있습니다.
-- 남은 일: 활성 시청룸(`GET`·`POST /api/rooms`), 관련 플레이리스트(`GET /api/contents/{contentId}/playlists`)
+- 남은 일: 활성 시청룸(`GET`·`POST /api/rooms`)
 
 ## 플레이리스트
 
