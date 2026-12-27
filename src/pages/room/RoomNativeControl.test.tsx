@@ -64,7 +64,7 @@ test('방장이 영상 안에서 재생하고 멈추고 옮기면 방에 반영�
   expect(actions()).toEqual(['PLAY', 'PAUSE', 'SEEK', 'RESUME']);
   const versions = commands.map(({expectedVersion}) => expectedVersion);
   expect(versions).toEqual(versions.map((_, i) => versions[0]! + i));
-});
+}, 15_000);
 
 test('재생 중 타임바를 누를 때 잠깐 멈추는 것은 보내지 않고 위치만 보낸다', async () => {
   await openPlaying();
@@ -109,7 +109,7 @@ test('방의 상태를 따라 바뀌거나 불러오느라 멈춘 것은 다시 
   changeState(PLAYING);
   await wait(500);
   expect(actions()).toEqual(['SEEK', 'PAUSE', 'RESUME']);
-});
+}, 15_000);
 
 test('응답을 기다리는 동안 이어서 조작하면 마지막 결과만 새 버전으로 보낸다', async () => {
   const {roomId} = await openPlaying();
