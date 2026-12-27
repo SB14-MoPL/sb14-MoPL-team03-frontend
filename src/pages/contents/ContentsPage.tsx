@@ -3,13 +3,13 @@ import {useContents} from '@/apis/contents';
 import type {ContentDto, ContentType} from '@/apis/types';
 import ContentFormDialog from '@/components/ContentFormDialog';
 import ContentTypeFilter from '@/components/ContentTypeFilter';
+import OptionsMenu from '@/components/OptionsMenu';
 import InfiniteScroll from '@/components/ui/InfiniteScroll';
 import SearchInput from '@/components/ui/SearchInput';
 import SortSelect from '@/components/ui/SortSelect';
 import {Empty, ErrorState, Loading} from '@/components/ui/StateMessage';
 import {useAuthStore} from '@/stores/authStore';
 import ContentCard from './ContentCard';
-import ContentMenu from './ContentMenu';
 import DeleteContentDialog from './DeleteContentDialog';
 
 const SORTS: {value: 'createdAt' | 'rate'; label: string}[] = [
@@ -52,8 +52,9 @@ export default function ContentsPage() {
               <li key={content.id} className='relative min-w-0'>
                 <ContentCard content={content} />
                 {isAdmin && (
-                  <ContentMenu
+                  <OptionsMenu
                     title={content.title}
+                    className='absolute top-3 right-3'
                     onEdit={() => setDialog({name: 'edit', content})}
                     onDelete={() => setDialog({name: 'delete', content})}
                   />

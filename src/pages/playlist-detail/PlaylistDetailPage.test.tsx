@@ -19,7 +19,7 @@ test('작성자가 아니면 볼 수만 있고, 영상을 추가한 순서로 �
 
   expect(await screen.findByRole('heading', {name: '등대 예고편 모음'})).toBeInTheDocument();
   expect(screen.getByRole('link', {name: '밤의 등대'})).toHaveAttribute('href', `/contents/${db.contents[0]!.id}`);
-  for (const name of ['수정', '삭제', '영상 추가', /빼기$/]) {
+  for (const name of [/옵션$/, '영상 추가', /빼기$/]) {
     expect(screen.queryByRole('button', {name})).not.toBeInTheDocument();
   }
   expect(videos()).toHaveLength(5);
@@ -29,8 +29,9 @@ test('작성자가 아니면 볼 수만 있고, 영상을 추가한 순서로 �
 
 test('관리자는 다른 회원의 플레이리스트도 고칠 수 있다', async () => {
   signInAs('admin@example.com');
-  open('등대 예고편 모음');
-  expect(await screen.findByRole('button', {name: '수정'})).toBeInTheDocument();
+  const user = open('등대 예고편 모음');
+  await user.click(await screen.findByRole('button', {name: '등대 예고편 모음 옵션'}));
+  expect(screen.getByRole('button', {name: '수정'})).toBeInTheDocument();
   expect(screen.getByRole('button', {name: '삭제'})).toBeInTheDocument();
   expect(screen.getByRole('button', {name: '영상 추가'})).toBeInTheDocument();
   expect(screen.getByRole('button', {name: '공식 예고편 빼기'})).toBeInTheDocument();
@@ -104,7 +105,8 @@ test('제목을 고치고, 삭제하면 목록에서도 사라진다', async () 
   signInAs('jisu@example.com');
   const user = open('1화 하이라이트');
 
-  await user.click(await screen.findByRole('button', {name: '수정'}));
+  await user.click(await screen.findByRole('button', {name: '1화 하이라이트 옵션'}));
+  await user.click(screen.getByRole('button', {name: '수정'}));
   await user.click(screen.getByRole('button', {name: '저장'}));
   expect(screen.getByRole('alert')).toHaveTextContent('바뀐 내용이 없습니다.');
   await user.type(screen.getByLabelText('제목'), ' 모음');
@@ -113,10 +115,35 @@ test('제목을 고치고, 삭제하면 목록에서도 사라진다', async () 
   expect(await screen.findByRole('heading', {name: '1화 하이라이트 모음'})).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
+  // 창을 닫으면 메뉴 버튼으로 초점이 돌아온다
+  const menu = screen.getByRole('button', {name: '1화 하이라이트 모음 옵션'});
+  await waitFor(() => expect(menu).toHaveFocus());
+  await user.click(menu);
   await user.click(screen.getByRole('button', {name: '삭제'}));
   await user.click(within(screen.getByRole('dialog')).getByRole('button', {name: '삭제'}));
   expect(await screen.findByRole('heading', {name: '범인 추리 모음'})).toBeInTheDocument();
   expect(screen.queryByText('1화 하이라이트 모음')).not.toBeInTheDocument();
+});
+
+test('옵션 메뉴는 키보드로 열고 고르며, Esc나 Tab으로 나가면 닫힌다', async () => {
+  signInAs('jisu@example.com');
+  const user = open('1화 하이라이트');
+  const menu = await screen.findByRole('button', {name: '1화 하이라이트 옵션', expanded: false});
+  menu.focus();
+  await user.keyboard('{Enter}');
+  expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await user.tab();
+  expect(screen.getByRole('button', {name: '수정'})).toHaveFocus();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('button', {name: '수정'})).not.toBeInTheDocument();
+  expect(menu).toHaveFocus();
+
+  await user.keyboard('{Enter}');
+  await user.tab();
+  await user.tab();
+  expect(screen.getByRole('button', {name: '삭제'})).toHaveFocus();
+  await user.tab();
+  expect(screen.queryByRole('button', {name: '삭제'})).not.toBeInTheDocument();
 });
 
 test('영상을 누르면 작은 플레이어가 뜨고, 재생할 수 없으면 이유를 보여준다', async () => {
@@ -136,6 +163,7 @@ test('영상을 누르면 작은 플레이어가 뜨고, 재생할 수 없으면
       getPlayerState() {
         return 1;
       }
+      setPlaybackRate() {}
       destroy = destroy;
     },
   };

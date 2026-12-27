@@ -27,6 +27,23 @@ test('좋아요와 싫어요는 하나만 고르고, 다시 누르면 취소된�
 
   // 자기 플레이리스트는 구독할 수 없다
   expect(screen.queryByRole('button', {name: /^구독/})).not.toBeInTheDocument();
+  expect(screen.getByText('구독자 2명')).toBeInTheDocument();
+  expect(screen.queryByText(/알림을 받습니다/)).not.toBeInTheDocument();
+});
+
+test('구독 버튼 옆에 구독자 수와 새 영상 알림 안내를 보여주고, 반응은 따로 둔다', async () => {
+  signInAs('jisu@example.com');
+  const user = open('OST와 해석');
+  const subscription = within(await screen.findByRole('group', {name: '구독'}));
+  expect(subscription.getByText('구독자 0명')).toBeInTheDocument();
+  expect(subscription.getByText('구독하면 새 영상이 추가될 때 알림을 받습니다.')).toBeInTheDocument();
+  expect(subscription.queryByRole('button', {name: /좋아요/})).not.toBeInTheDocument();
+  expect(within(screen.getByRole('group', {name: '반응'})).getAllByRole('button')).toHaveLength(2);
+
+  await user.click(subscription.getByRole('button', {name: '구독'}));
+  expect(await subscription.findByText('새 영상이 추가되면 알림을 받습니다.')).toBeInTheDocument();
+  expect(subscription.getByText('구독자 1명')).toBeInTheDocument();
+  expect(await screen.findByText('구독되었습니다.')).toBeInTheDocument();
 });
 
 test('응답이 오기 전에 구독 상태가 바뀌고, 실패하면 이유를 알리고 되돌린다', async () => {

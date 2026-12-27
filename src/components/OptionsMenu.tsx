@@ -3,42 +3,53 @@ import moreIcon from '@/assets/icons/more.svg';
 
 const ITEM = 'rounded-md px-3 py-2.5 text-left text-body3-m text-gray-100 hover:bg-gray-700';
 
-interface ContentMenuProps {
+interface OptionsMenuProps {
+  /** 무엇의 메뉴인지 버튼 이름에 넣는다. */
   title: string;
+  /** 메뉴를 둘 위치. relative나 absolute를 넘겨야 목록이 버튼 아래에 뜬다. */
+  className: string;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-/** 관리자가 작품 카드에서 여는 수정·삭제 메뉴 */
-export default function ContentMenu({title, onEdit, onDelete}: ContentMenuProps) {
+/** 작품 카드와 플레이리스트 상세가 함께 쓰는 수정·삭제 메뉴 */
+export default function OptionsMenu({title, className, onEdit, onDelete}: OptionsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // 바깥을 누르거나 Esc를 누르면 닫는다.
+  // 바깥을 누르거나 Tab으로 나가거나 Esc를 누르면 닫는다.
   useEffect(() => {
     if (!isOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
+    const closeOutside = (event: Event) => {
       if (!boxRef.current?.contains(event.target as Node)) setIsOpen(false);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsOpen(false);
+      if (event.key !== 'Escape') return;
+      setIsOpen(false);
+      buttonRef.current?.focus();
     };
-    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen]);
 
   const select = (action: () => void) => () => {
     setIsOpen(false);
+    // 누른 항목은 사라지므로, 창을 닫으면 초점이 돌아올 메뉴 버튼으로 먼저 옮긴다.
+    buttonRef.current?.focus();
     action();
   };
 
   return (
-    <div ref={boxRef} className='absolute top-3 right-3'>
+    <div ref={boxRef} className={className}>
       <button
+        ref={buttonRef}
         type='button'
         aria-label={`${title} 옵션`}
         aria-expanded={isOpen}
