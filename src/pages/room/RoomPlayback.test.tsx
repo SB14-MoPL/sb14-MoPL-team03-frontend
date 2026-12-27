@@ -2,65 +2,15 @@ import {act, fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {http, HttpResponse} from 'msw';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import type {PlaybackCommand} from '@/apis/types';
-import type {YouTubeApi, YouTubePlayer} from '@/components/youtubeApi';
 import {db} from '@/mocks/db';
-import {channels} from '@/mocks/realtime/channels';
 import type {MockConnection} from '@/mocks/realtime/stompServer';
 import {addMember, changeQueue, controlPlayback, toQueueItem} from '@/mocks/roomActions';
 import {createMember, createRoom, findWatching, loadRooms, type MockRoom, saveRooms, toRoomState} from '@/mocks/rooms';
-import {renderApp, signInAs} from '@/test/renderApp';
+import {signInAs} from '@/test/renderApp';
+import {findUser, interceptCommands, openRoom as open, openWithVideo} from '@/test/room';
 import {server} from '@/test/setup';
+import {installYouTube, lastPlayer, setAutoplay, uninstallYouTube} from '@/test/youtube';
 
-type Options = ConstructorParameters<YouTubeApi['Player']>[1];
-
-/** 화면이 만든 플레이어. 만든 순서대로 쌓인다. */
-let players: {
-  videoId: string;
-  seconds: number;
-  state: number;
-  player: YouTubePlayer;
-  events: NonNullable<Options['events']>;
-}[] = [];
-const lastPlayer = () => players.at(-1)!;
-/** 브라우저가 자동 재생을 막는 방식. silent는 막고도 알려 주지 않는다. */
-let autoplay: 'allowed' | 'blocked' | 'silent' = 'allowed';
-
-beforeEach(() => {
-  players = [];
-  autoplay = 'allowed';
-  window.YT = {
-    Player: class {
-      constructor(_element: HTMLElement, {videoId, events = {}}: Options) {
-        const entry = {
-          videoId,
-          seconds: 0,
-          state: -1,
-          events,
-          player: {
-            playVideo: vi.fn(() => {
-              if (autoplay === 'blocked') events.onAutoplayBlocked?.();
-              if (autoplay === 'allowed') entry.state = 1;
-            }),
-            pauseVideo: vi.fn(() => void (entry.state = 2)),
-            seekTo: vi.fn((seconds: number) => void (entry.seconds = seconds)),
-            getCurrentTime: () => entry.seconds,
-            getPlayerState: () => entry.state,
-            destroy: vi.fn(),
-          },
-        };
-        players.push(entry);
-        queueMicrotask(() => events.onReady?.({target: entry.player}));
-        return entry.player;
-      }
-    } as unknown as YouTubeApi['Player'],
-  };
-});
-afterEach(() => {
-  delete window.YT;
-  vi.restoreAllMocks();
-});
-
-const findUser = (name: string) => db.users.find(user => user.name === name)!;
 const queue = () => within(screen.getByRole('region', {name: '재생 목록'}));
 const queueTitles = () =>
   queue()
@@ -85,15 +35,11 @@ function createMinjiRoom() {
   };
 }
 
-async function open(button: string) {
-  const user = renderApp(`/contents/${db.contents[0]!.id}`);
-  if (button === '만들기') await user.click(await screen.findByRole('button', {name: '시청룸 만들기'}));
-  const target = await screen.findByRole('button', {name: button});
-  await waitFor(() => expect(target).toBeEnabled());
-  await user.click(target);
-  await screen.findByRole('region', {name: '재생 목록'});
-  return user;
-}
+beforeEach(installYouTube);
+afterEach(() => {
+  uninstallYouTube();
+  vi.restoreAllMocks();
+});
 
 test('방장이 플레이리스트를 불러오면 첫 영상을 멈춘 채 준비하고, 다시 불러오면 덮어쓴다', async () => {
   signInAs('jisu@example.com');
@@ -263,26 +209,6 @@ test('플레이리스트를 불러오지 못하면 오류와 다시 시도를 �
 
 const wait = (ms: number) => act(() => new Promise(resolve => setTimeout(resolve, ms)));
 
-/** 방장이 보낸 재생 명령을 가로챈다. handle이 true를 돌려주면 서버까지 가지 않는다. */
-function interceptCommands(handle: (command: PlaybackCommand, connection: MockConnection) => boolean) {
-  const channel = channels.find(
-    ({kind, ...rest}) => kind === 'publish' && 'pattern' in rest && /playback$/.test(rest.pattern),
-  )!;
-  if (channel.kind !== 'publish') throw new Error('재생 채널이 없습니다.');
-  const original = channel.handle;
-  vi.spyOn(channel, 'handle').mockImplementation(request => {
-    if (!handle(request.body as PlaybackCommand, request.connection)) original(request);
-  });
-}
-
-async function openWithVideo() {
-  signInAs('jisu@example.com');
-  const user = await open('만들기');
-  await user.type(screen.getByLabelText('추가할 유튜브 링크'), 'https://youtu.be/dQ1mopl0001{Enter}');
-  const play = await screen.findByRole('button', {name: '재생'});
-  return {user, play, roomId: findWatching(findUser('지수').id)!.room.room.id};
-}
-
 test('재생 명령의 응답이 없으면 다시 조회해 조작을 풀고, 앞 명령의 늦은 오류는 무시한다', async () => {
   const {user, play, roomId} = await openWithVideo();
   const commands: PlaybackCommand[] = [];
@@ -324,7 +250,7 @@ test('재생 명령의 응답이 없으면 다시 조회해 조작을 풀고, �
 test.each(['blocked', 'silent'] as const)(
   '자동 재생이 막히면(%s) 이 기기에서만 방의 현재 위치부터 재생할 수 있다',
   async kind => {
-    autoplay = kind;
+    setAutoplay(kind);
     const room = createMinjiRoom();
     room.send({action: 'SEEK', positionMs: 50_000});
     room.send({action: 'PLAY'});
@@ -335,7 +261,7 @@ test.each(['blocked', 'silent'] as const)(
     const {version} = room.find();
     const {player, events} = lastPlayer();
     lastPlayer().seconds = 0;
-    autoplay = 'allowed';
+    setAutoplay('allowed');
     vi.mocked(player.playVideo).mockClear();
     await user.click(start);
     expect(player.playVideo).toHaveBeenCalledOnce();

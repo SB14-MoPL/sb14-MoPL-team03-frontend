@@ -38,6 +38,8 @@ export function usePlaybackControl(membership: Membership) {
   /** 응답을 기다리는 명령. 그동안 또 보내면 오래된 버전으로 거절되므로 조작을 막는다. */
   const pendingRef = useRef<PendingCommand>(null);
   const [isSending, setIsSending] = useState(false);
+  /** 거절됐거나 응답이 없었던 명령의 수. 바뀌면 방장의 플레이어를 방의 상태로 되돌린다. */
+  const [failureCount, setFailureCount] = useState(0);
 
   useEffect(() => () => clearTimeout(pendingRef.current?.timer), []);
 
@@ -53,9 +55,12 @@ export function usePlaybackControl(membership: Membership) {
   };
 
   /** 최신 버전을 받은 뒤에 풀어야 다음 명령이 또 거절되지 않는다. 조회에 실패해도 푼다. */
-  const reloadAndSettle = async (commandId: string | undefined) => {
+  const reloadAndSettle = async (commandId: string | undefined, isFailed = true) => {
     await queryClient.invalidateQueries({queryKey});
-    if (commandId) settle(commandId);
+    // 조회하는 사이 응답이 와서 풀렸으면 성공한 명령이다.
+    if (!commandId || !isResponse(commandId)) return;
+    settle(commandId);
+    if (isFailed) setFailureCount(count => count + 1);
   };
 
   const sendCommand = (command: Command, isRetry: boolean) => {
@@ -75,7 +80,7 @@ export function usePlaybackControl(membership: Membership) {
    * 다시 조회한 뒤에도 같은 재생이 이어지고 있으면 한 번만 더 보낸다.
    */
   const retryEnded = async ({commandId, command, playback}: PendingCommand) => {
-    await reloadAndSettle(commandId);
+    await reloadAndSettle(commandId, false);
     const latest = queryClient.getQueryData<RoomSnapshot>(queryKey)?.playback;
     if (latest?.state === 'PLAYING' && latest.changedAt === playback.changedAt) sendCommand(command, true);
   };
@@ -95,5 +100,5 @@ export function usePlaybackControl(membership: Membership) {
 
   const send: SendCommand = command => sendCommand(command, false);
 
-  return {send, isSending, settle};
+  return {send, isSending, failureCount, settle};
 }

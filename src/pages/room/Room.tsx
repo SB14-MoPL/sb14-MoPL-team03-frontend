@@ -36,7 +36,7 @@ export default function Room({membership, onLeave}: RoomProps) {
   const {data: state, error, isFetching, refetch} = useRoomState(membership);
   const isHost = useAuthStore(({user}) => user?.id === state?.room.host.userId);
   const {mutate: leaveRoom, isPending: isLeaving} = useLeaveRoom();
-  const {send, isSending, settle} = usePlaybackControl(membership);
+  const {send, isSending, failureCount, settle} = usePlaybackControl(membership);
   /** 끝났다고 알린 재생. 재생하거나 옮길 때마다 changedAt이 바뀐다. */
   const endedAtRef = useRef('');
   const [isClosing, setIsClosing] = useState(false);
@@ -135,7 +135,14 @@ export default function Room({membership, onLeave}: RoomProps) {
         />
         {error && !isClosed && <SyncError isRetrying={isFetching} onRetry={() => void refetch()} />}
         {state.returnDeadline && <HostAwayNotice deadline={state.returnDeadline} clockOffsetMs={state.clockOffsetMs} />}
-        <RoomPlayer state={state} isHost={isHost} onEnded={handleEnded} />
+        <RoomPlayer
+          state={state}
+          isHost={isHost}
+          isSending={isSending}
+          failureCount={failureCount}
+          onSend={send}
+          onEnded={handleEnded}
+        />
         <PlaybackControls
           key={state.playback.itemId}
           state={state}

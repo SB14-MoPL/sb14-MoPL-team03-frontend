@@ -18,11 +18,15 @@ interface Options {
   playerVars: Record<string, string | number>;
   onEnded?: () => void;
   onPlaying?: () => void;
+  /** 재생, 멈춤, 불러오는 중 등 상태가 바뀔 때마다 부른다. */
+  onStateChange?: () => void;
+  onRateChange?: (player: YouTubePlayer, rate: number) => void;
   onAutoplayBlocked?: () => void;
 }
 
 /** boxRef를 붙인 요소 안에 플레이어를 만든다. 영상이 바뀌면 key로 컴포넌트를 새로 만든다. */
-export function useYouTubePlayer({videoId, playerVars, onEnded, onPlaying, onAutoplayBlocked}: Options) {
+export function useYouTubePlayer(options: Options) {
+  const {videoId, playerVars, onEnded, onPlaying, onStateChange, onRateChange, onAutoplayBlocked} = options;
   const boxRef = useRef<HTMLDivElement>(null);
   /** 조작할 준비가 된 플레이어 */
   const [player, setPlayer] = useState<YouTubePlayer>();
@@ -31,9 +35,11 @@ export function useYouTubePlayer({videoId, playerVars, onEnded, onPlaying, onAut
   const [isUnplayable, setIsUnplayable] = useState(false);
   const getPlayerVars = useEffectEvent(() => playerVars);
   const handleStateChange = useEffectEvent((state: number) => {
+    onStateChange?.();
     if (state === ENDED) onEnded?.();
     if (state === PLAYING) onPlaying?.();
   });
+  const handleRateChange = useEffectEvent((target: YouTubePlayer, rate: number) => onRateChange?.(target, rate));
   const handleAutoplayBlocked = useEffectEvent(() => onAutoplayBlocked?.());
 
   useEffect(() => {
@@ -54,6 +60,7 @@ export function useYouTubePlayer({videoId, playerVars, onEnded, onPlaying, onAut
           events: {
             onReady: ({target: ready}) => !isClosed && setPlayer(ready),
             onStateChange: ({data}) => !isClosed && handleStateChange(data),
+            onPlaybackRateChange: ({target: changed, data}) => !isClosed && handleRateChange(changed, data),
             onAutoplayBlocked: () => !isClosed && handleAutoplayBlocked(),
             onError: ({data}) => {
               if (isClosed) return;
