@@ -446,8 +446,8 @@ export interface paths {
         get: operations["findPlaylists"];
         put?: never;
         /**
-         * 첫 영상과 함께 생성
-         * @description **P01 · P08**　작품과 링크를 다시 확인하고 목록과 첫 영상을 함께 생성합니다. 실패 시 모두 취소. 성공 후 작성자 팔로워에게만 알림.
+         * 영상과 함께 생성
+         * @description **P01 · P08**　작품과 링크를 다시 확인하고 목록과 영상을 함께 생성합니다. 영상은 한 개 이상이고 같은 영상 ID 중복은 거절합니다. 하나라도 실패하면 모두 취소. 성공 후 작성자 팔로워에게만 알림.
          */
         post: operations["createPlaylist"];
         delete?: never;
@@ -1235,12 +1235,8 @@ export interface components {
             contentId: string;
             title: string;
             description: string;
-            /**
-             * Format: uri
-             * @description 미리 확인한 첫 영상의 주소. 서버에서 저장 직전에 다시 검증합니다.
-             * @example https://youtu.be/p5wTH5wFEwg
-             */
-            url: string;
+            /** @description 미리 확인한 영상의 주소. 적은 순서대로 들어갑니다. 서버에서 저장 직전에 모두 다시 검증합니다. */
+            urls: string[];
         };
         PlaylistUpdateRequest: {
             title?: string;
@@ -3445,6 +3441,15 @@ export interface operations {
             };
             /** @description 존재하지 않거나 삭제된 리소스 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 중복 또는 상태 충돌 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

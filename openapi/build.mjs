@@ -226,7 +226,30 @@ schemas.ContentDetailDto = {
 };
 setResponse('get', '/api/contents/{contentId}', '200', '성공', ref('ContentDetailDto'));
 
-// 9. 설명 문구를 바뀐 이름에 맞춘다.
+// 9. 변경: 플레이리스트를 만들 때 영상을 여러 개 받는다.
+const {url: videoUrl, ...playlistFields} = schemas.PlaylistCreateRequest.properties;
+delete videoUrl.description; // 배열의 설명으로 옮긴다
+schemas.PlaylistCreateRequest.properties = {
+  ...playlistFields,
+  urls: {
+    type: 'array',
+    minItems: 1,
+    items: videoUrl,
+    description: '미리 확인한 영상의 주소. 적은 순서대로 들어갑니다. 서버에서 저장 직전에 모두 다시 검증합니다.',
+  },
+};
+schemas.PlaylistCreateRequest.required = schemas.PlaylistCreateRequest.required.map(key =>
+  key === 'url' ? 'urls' : key,
+);
+const createPlaylist = operation('post', '/api/playlists');
+createPlaylist.summary = '영상과 함께 생성';
+createPlaylist.description =
+  '**P01 · P08**　작품과 링크를 다시 확인하고 목록과 영상을 함께 생성합니다. 영상은 한 개 이상이고 같은 영상 ID 중복은 거절합니다. 하나라도 실패하면 모두 취소. 성공 후 작성자 팔로워에게만 알림.';
+createPlaylist.responses['409'] = structuredClone(
+  operation('post', '/api/playlists/{playlistId}/items').responses['409'],
+);
+
+// 10. 설명 문구를 바뀐 이름에 맞춘다.
 const text = JSON.stringify(design.paths)
   .replaceAll('updatedAt DESC, id DESC', 'updatedAt 내림차순, id 내림차순')
   .replaceAll('HttpOnly refreshToken 쿠키', 'HttpOnly REFRESH_TOKEN 쿠키');

@@ -111,11 +111,18 @@ export const playlistHandlers = [
   http.post('/api/playlists', async ({request}) => {
     const requester = findRequester(request);
     if (!requester) return unauthorized();
-    const {contentId, title, description, url} = (await request.json()) as PlaylistCreateRequest;
-    if (!isValidText(title, 50) || !isValidText(description, 500)) return badRequest();
+    const {contentId, title, description, urls} = (await request.json()) as PlaylistCreateRequest;
+    if (!isValidText(title, 50) || !isValidText(description, 500) || !urls?.length) return badRequest();
     if (!db.contents.some(({id}) => id === contentId)) return notFound();
-    const {video, error} = checkLink(url);
-    if (!video) return error;
+    const videos: VideoDto[] = [];
+    for (const url of urls) {
+      const {video, error} = checkLink(url);
+      if (!video) return error;
+      if (videos.some(({youtubeVideoId}) => youtubeVideoId === video.youtubeVideoId)) {
+        return fail(409, 'MoplException', '같은 영상이 두 번 들어 있습니다.');
+      }
+      videos.push(video);
+    }
     const now = new Date().toISOString();
     const playlist: MockPlaylist = {
       id: crypto.randomUUID(),
@@ -125,7 +132,7 @@ export const playlistHandlers = [
       description,
       createdAt: now,
       updatedAt: now,
-      items: [{id: crypto.randomUUID(), position: 1, video}],
+      items: videos.map((video, i) => ({id: crypto.randomUUID(), position: i + 1, video})),
       reactions: {},
       subscriberIds: [],
     };

@@ -50,17 +50,17 @@ export default function CreatePlaylistDialog({content, onClose}: {content: Conte
     setFormError('');
     // 적어 둔 링크를 빠뜨리고 만들지 않게 한다.
     if (link.trim()) return setLinkError('입력한 링크를 추가하거나 지워 주세요.');
-    const [first, ...rest] = videos.map(({url}) => url);
-    if (!first) return setLinkError('영상을 한 개 이상 추가해 주세요.');
+    if (videos.length === 0) return setLinkError('영상을 한 개 이상 추가해 주세요.');
     createPlaylist.mutate(
-      {contentId: content.id, title: title.trim(), description: description.trim(), urls: [first, ...rest]},
       {
-        onSuccess: ({playlist, failedUrls}) => {
+        contentId: content.id,
+        title: title.trim(),
+        description: description.trim(),
+        urls: videos.map(({url}) => url),
+      },
+      {
+        onSuccess: playlist => {
           toast('플레이리스트를 만들었습니다.');
-          if (failedUrls.length > 0) {
-            const failed = videos.filter(({url}) => failedUrls.includes(url)).map(({video}) => video.title);
-            toast.error(`추가하지 못한 영상이 있습니다. 여기에서 다시 추가해 주세요: ${failed.join(', ')}`);
-          }
           void navigate(`/playlists/${playlist.id}`);
         },
       },

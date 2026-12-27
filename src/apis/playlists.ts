@@ -1,5 +1,5 @@
 import {useInfiniteQuery, useMutation, useMutationState, useQuery, useQueryClient} from '@tanstack/react-query';
-import {client, getErrorStatus} from './client';
+import {client} from './client';
 import {cursorPaging, useForgetPreviousFilters} from './cursor';
 import type {
   CursorResponseGroup,
@@ -124,45 +124,12 @@ function useInvalidatePlaylists() {
   return () => queryClient.invalidateQueries({queryKey: ['playlists']});
 }
 
-const addPlaylistItem = async (playlistId: string, url: string) =>
-  (await client.post<PlaylistItemDto>(`/api/playlists/${playlistId}/items`, {url})).data;
-
-/** 로그인, 권한, 플레이리스트, 연결의 문제라 다음 링크를 보내도 똑같이 실패하는지. 링크 하나의 문제면 false다. */
-function isFailedForAll(error: unknown) {
-  const status = getErrorStatus(error);
-  return status === undefined || [401, 403, 404].includes(status);
-}
-
-interface CreatePlaylistVariables extends Omit<PlaylistCreateRequest, 'url'> {
-  /** 영상 링크. 한 개 이상이고, 적은 순서대로 들어간다. */
-  urls: [string, ...string[]];
-}
-
-/**
- * 만들기 API는 영상을 하나만 받으므로 첫 영상으로 만든 뒤 나머지를 차례로 추가한다.
- * 만든 뒤에 추가하지 못한 영상은 오류로 던지지 않고 failedUrls로 알린다. 다시 만들면 플레이리스트가 두 개가 된다.
- */
 export function useCreatePlaylist() {
   const queryClient = useQueryClient();
   const invalidate = useInvalidatePlaylists();
   return useMutation({
-    mutationFn: async ({urls: [url, ...restUrls], ...rest}: CreatePlaylistVariables) => {
-      const request: PlaylistCreateRequest = {...rest, url};
-      const {data: playlist} = await client.post<PlaylistDto>('/api/playlists', request);
-      const failedUrls: string[] = [];
-      for (const [i, restUrl] of restUrls.entries()) {
-        try {
-          await addPlaylistItem(playlist.id, restUrl);
-        } catch (error) {
-          if (isFailedForAll(error)) {
-            failedUrls.push(...restUrls.slice(i));
-            break;
-          }
-          failedUrls.push(restUrl);
-        }
-      }
-      return {playlist, failedUrls};
-    },
+    mutationFn: async (request: PlaylistCreateRequest) =>
+      (await client.post<PlaylistDto>('/api/playlists', request)).data,
     onSuccess: () => {
       void queryClient.invalidateQueries({queryKey: ['profiles']}); // 프로필에 보이는 플레이리스트 수
       return invalidate();
@@ -191,7 +158,8 @@ export function useDeletePlaylist(playlistId: string) {
 
 export function useAddPlaylistItem(playlistId: string) {
   return useMutation({
-    mutationFn: (url: string) => addPlaylistItem(playlistId, url),
+    mutationFn: async (url: string) =>
+      (await client.post<PlaylistItemDto>(`/api/playlists/${playlistId}/items`, {url})).data,
     onSuccess: useInvalidatePlaylists(),
   });
 }
