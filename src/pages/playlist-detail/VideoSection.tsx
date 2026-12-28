@@ -121,7 +121,8 @@ export default function VideoSection({playlist, updatedAt, canEdit}: VideoSectio
       {isLastNoticeOpen && (
         <Dialog title='마지막 영상은 뺄 수 없습니다' onClose={() => setIsLastNoticeOpen(false)}>
           <p className='text-body2-m-140 text-gray-300'>
-            플레이리스트에는 영상이 한 개 이상 있어야 합니다. 목록 전체를 지우려면 삭제를 눌러 주세요.
+            플레이리스트에는 영상이 한 개 이상 있어야 합니다. 목록 전체를 지우려면 오른쪽 위 메뉴에서 삭제를 눌러
+            주세요.
           </p>
           <Button variant='secondary' className='self-end' onClick={() => setIsLastNoticeOpen(false)}>
             닫기

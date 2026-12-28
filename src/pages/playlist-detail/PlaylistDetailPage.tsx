@@ -6,14 +6,15 @@ import {getErrorMessage} from '@/apis/client';
 import {useDeletePlaylist, usePlaylist} from '@/apis/playlists';
 import type {PlaylistDto} from '@/apis/types';
 import Avatar from '@/components/Avatar';
+import OptionsMenu from '@/components/OptionsMenu';
 import ProfilePopup from '@/components/ProfilePopup';
-import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import {ErrorState, Loading} from '@/components/ui/StateMessage';
 import {useAuthStore} from '@/stores/authStore';
 import CommentSection from './CommentSection';
 import EditPlaylistDialog from './EditPlaylistDialog';
 import PlaylistReactions from './PlaylistReactions';
+import PlaylistSubscription from './PlaylistSubscription';
 import VideoSection from './VideoSection';
 
 export default function PlaylistDetailPage() {
@@ -53,33 +54,35 @@ function PlaylistDetail({playlist, updatedAt}: {playlist: PlaylistDto; updatedAt
   // 플레이어가 떠 있으면 가린 아래쪽 내용까지 스크롤할 수 있게 여백을 늘린다.
   return (
     <div className='px-5 pt-6 pb-28 has-data-video-preview:pb-[380px] md:px-10 md:pt-10 xl:px-[70px]'>
-      <div className='flex flex-col gap-4'>
-        <ProfilePopup user={playlist.owner} className='flex items-center gap-1.5 self-start text-body2-m text-gray-300'>
-          <Avatar imageUrl={playlist.owner.profileImageUrl} className='size-5' />
-          {playlist.owner.name}
-        </ProfilePopup>
-        <div className='flex flex-wrap items-start justify-between gap-4'>
-          <h1 className='min-w-0 text-header1-sb leading-snug wrap-anywhere'>{playlist.title}</h1>
-          <div className='flex flex-wrap items-center gap-2'>
-            <PlaylistReactions playlist={playlist} isMine={isMine} />
-            {canEdit && (
-              <>
-                <Button variant='secondary' onClick={() => setDialog('edit')}>
-                  수정
-                </Button>
-                <Button variant='secondary' onClick={() => setDialog('delete')}>
-                  삭제
-                </Button>
-              </>
-            )}
-          </div>
+      <div className='flex items-start justify-between gap-4'>
+        <div className='flex min-w-0 flex-col gap-4'>
+          <ProfilePopup
+            user={playlist.owner}
+            className='flex items-center gap-1.5 self-start text-body2-m text-gray-300'
+          >
+            <Avatar imageUrl={playlist.owner.profileImageUrl} className='size-5' />
+            {playlist.owner.name}
+          </ProfilePopup>
+          <h1 className='text-header1-sb leading-snug wrap-anywhere'>{playlist.title}</h1>
+          <PlaylistSubscription playlist={playlist} isMine={isMine} />
+          <p className='text-body2-m-140 text-gray-400'>
+            연결 작품{' '}
+            <Link to={`/contents/${playlist.contentId}`} className='font-bold text-gray-100 underline'>
+              {playlist.content.title}
+            </Link>
+          </p>
         </div>
-        <p className='text-body2-m-140 text-gray-400'>
-          연결 작품{' '}
-          <Link to={`/contents/${playlist.contentId}`} className='font-bold text-gray-100 underline'>
-            {playlist.content.title}
-          </Link>
-        </p>
+        <div className='flex shrink-0 flex-col items-end gap-4'>
+          {canEdit && (
+            <OptionsMenu
+              title={playlist.title}
+              className='relative'
+              onEdit={() => setDialog('edit')}
+              onDelete={() => setDialog('delete')}
+            />
+          )}
+          <PlaylistReactions playlist={playlist} />
+        </div>
       </div>
       <p className='mt-6 mb-10 rounded-2xl border border-gray-900 bg-gray-800/40 px-5 py-6 text-body2-m-140 wrap-anywhere whitespace-pre-wrap text-gray-100 md:px-[30px]'>
         {playlist.description}
